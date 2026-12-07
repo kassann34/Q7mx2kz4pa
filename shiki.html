@@ -372,11 +372,11 @@ const P3=['x,y','-y,x-y','-x+y,-x'];
 const GROUPS={
   // 帯状（フリーズ群）：x 方向に周期 a、y はそのままの長さ
   p111:{kind:'frieze',ops:ops('x,y'),desc:'並進だけ'},
-  p1a1:{kind:'frieze',ops:ops('x,y','x+1/2,-y'),desc:'映進'},
+  p1g1:{kind:'frieze',ops:ops('x,y','x+1/2,-y'),desc:'映進'},
   pm11:{kind:'frieze',ops:ops('x,y','-x,y'),desc:'│軸の鏡映'},
   p1m1:{kind:'frieze',ops:ops('x,y','x,-y'),desc:'─軸の鏡映'},
   p112:{kind:'frieze',ops:ops('x,y','-x,-y'),desc:'180°回転'},
-  pma2:{kind:'frieze',ops:ops('x,y','-x,-y','-x+1/2,y','x+1/2,-y'),desc:'│軸の鏡映＋映進'},
+  pmg2:{kind:'frieze',ops:ops('x,y','-x,-y','-x+1/2,y','x+1/2,-y'),desc:'│軸の鏡映＋映進'},
   pmm2:{kind:'frieze',ops:ops('x,y','-x,-y','-x,y','x,-y'),desc:'│軸と─軸の鏡映'},
   // 平面（文様群）
   p1:{kind:'wall',lat:'obl',ops:ops('x,y'),desc:'並進だけ'},
@@ -536,7 +536,7 @@ function describeF(name,e){
   return{kind:isM?'mirror':'glide',rank:isM?7:8,label:`${isM?'鏡映':'映進'}・${dir}軸（${FRAC(pt[0])}, ${FRAC(pt[1])} を通る）`};
 }
 
-const CATS={finite:['C','D'],frieze:['p111','p1a1','pm11','p1m1','p112','pma2','pmm2'],wall:['p1','p2','pm','pg','cm','pmm','pmg','pgg','cmm','p4','p4m','p4g','p3','p3m1','p31m','p6','p6m']};
+const CATS={finite:['C','D'],frieze:['p111','p1g1','pm11','p1m1','p112','pmg2','pmm2'],wall:['p1','p2','pm','pg','cm','pmm','pmg','pgg','cmm','p4','p4m','p4g','p3','p3m1','p31m','p6','p6m']};
 const FINDESC={C:'巡回群 Cn：n 回の回転',D:'二面体群 Dn：n 回の回転と鏡映'};
 const FOPTS=[
   ['r90','90°回転',[0,1,-1,0],'<path d="M10 4a6 6 0 105.7 4.2" fill="none"/><path d="M16.5 4.5v4h-4" fill="none"/>'],
@@ -989,6 +989,7 @@ function kvPut(o){if(!DB){try{localStorage.setItem('shiki-kobo',JSON.stringify(o
 const stateObj=()=>{const o={};KEYS.forEach(k=>o[k]=S[k]);o.view_={...V};return JSON.parse(JSON.stringify(o));};
 function applyState(o){if(!o||!Array.isArray(o.layers)||!o.layers.length)return false;
   KEYS.forEach(k=>{if(k in o){if(S[k]&&typeof S[k]==='object'&&!Array.isArray(S[k]))Object.assign(S[k],o[k]);else S[k]=o[k];}});
+  if(S.group&&({p1a1:1,pma2:1})[S.group.name])S.group.name={p1a1:'p1g1',pma2:'pmg2'}[S.group.name]; // 古い表記の作品
   LID=Math.max(1,...S.layers.map(l=>l.id+1));if(!S.layers.some(l=>l.id===S.cur))S.cur=S.layers[S.layers.length-1].id;
   if(o.view_&&o.view_.z){V.z=o.view_.z;V.ox=o.view_.ox;V.oy=o.view_.oy;}dirty=true;undo.length=0;redo.length=0;updUndo();return true;}
 let st=0;function save(){clearTimeout(st);st=setTimeout(()=>{if(act&&act.type==='draw'){save();return;}kvPut(stateObj());},400);}
