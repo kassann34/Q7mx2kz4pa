@@ -518,7 +518,7 @@ function frameOf(s){if(!frames.size||!s.els||!s.els.length)return null;
 function snapEl(f,id){f._se=f._se||{};if(!f._se[id])f._se[id]={...f.snap[id],_id:id};return f._se[id];}
 const elFor=(f,id)=>f&&f.snap&&f.snap[id]?snapEl(f,id):getEl(id);
 const COSET=['#14151B','#2B5AC8','#DE5F19','#2E9A57','#8A3FB8','#C9A227','#D6336C','#0A8F9A','#6B4F2A','#3A0CA3','#E07A00','#5E548E'];
-const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.els&&s.els.length)v.els=s.els;if(s.f)v.f=1;if(s.ly&&s.ly!=='base')v.ly=s.ly;return v;};
+const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.g)v.g=1;if(s.els&&s.els.length)v.els=s.els;if(s.f)v.f=1;if(s.ly&&s.ly!=='base')v.ly=s.ly;return v;};
 
 /* ===== 方眼の大きさ・方眼に合わせる（自分の画面だけの設定） ===== */
 let GS=+ls.get('nb-gs','50')||50,snap=ls.get('nb-snap','0')==='1';
@@ -563,7 +563,7 @@ function drawInv(el,drawInk){if(!invCv)invCv=document.createElement('canvas');if
   const g=invCv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,invCv.width,invCv.height);
   const m=mat();g.setTransform(m[0]*DPR,0,0,m[3]*DPR,m[4]*DPR,m[5]*DPR);g.save();g.transform(...invT(el));
   rectsPath(g,el.rects);g.fillStyle=el.ic||'#14151B';g.fill();g.clip();g.globalCompositeOperation='destination-out';g.lineCap='round';g.lineJoin='round';
-  const saved=ctx;ctx=g;try{drawInk(true);}finally{ctx=saved;}
+  const saved=ctx;ctx=g;try{drawInk(true,el.ic||'#14151B');}finally{ctx=saved;}
   g.restore();ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(invCv,0,0);ctx.restore();}
 // 仕掛けの記号
 function drawSym(el,px,isDraft){const col=(members[el.u]&&members[el.u].c)||el.c||'#B0233F',L=1e5,t=rad(el.a),d=[Math.cos(t),Math.sin(t)],sel=el._id===editId;
@@ -632,11 +632,11 @@ function render(){
   // 見本の字（自分だけ）
   for(const t of samples){ctx.save();ctx.fillStyle=t.id===selSample?'rgba(43,90,200,.22)':'rgba(20,21,27,.13)';ctx.font=`900 ${t.size}px ${t.font==='serif'?'"Noto Serif JP",serif':'"Noto Sans JP",sans-serif'}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.txt,t.x,t.y);
     if(t.id===selSample&&tool==='text'){const w=ctx.measureText(t.txt).width;ctx.strokeStyle='rgba(43,90,200,.8)';ctx.lineWidth=1.5*px;ctx.setLineDash([6*px,4*px]);ctx.strokeRect(t.x-w/2,t.y-t.size/2,w,t.size);}ctx.restore();}
-  const drawInk=(noCull)=>{
+  const drawInk=(noCull,invColor)=>{
   const ord=layerOrder(),rank=new Map(ord.map((l,i)=>[l.id,i]));
   const list=[...strokes.values()].filter(s=>!lyView(s.ly||'base').hidden).sort((p,q)=>((rank.get(p.ly||'base')??0)-(rank.get(q.ly||'base')??0))||((p.t||0)-(q.t||0)));
   for(const s of list){const bb=s.bb,f=frameOf(s);ctx.lineWidth=s.w;ctx.globalAlpha=lyView(s.ly||'base').alpha;if(f){ctx.save();ctx.translate(f.ox||0,f.oy||0);}
-    if(noCull||f||!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;paint(s);}
+    if(noCull||f||!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){if(s.g){if(invColor){ctx.globalCompositeOperation='source-over';ctx.strokeStyle=invColor;paint(s);ctx.globalCompositeOperation='destination-out';}else{ctx.strokeStyle='#F7F8F4';paint(s);}}else{ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;paint(s);}}
     if(s.els)for(const id of s.els){const el=elFor(f,id);if(!el)continue;
       if(el.kind==='til'){ctx.save();ctx.beginPath();ctx.rect(el.fx0,el.fy0,el.fx1-el.fx0,el.fy1-el.fy0);ctx.clip();}
       for(const{m,k}of imagesFor(el,s)){ctx.save();ctx.transform(...m);ctx.strokeStyle=co?COSET[k%COSET.length]:s.c;paint(s);ctx.restore();}
@@ -692,6 +692,7 @@ function eraseSeg(a,b){const r=eraR(),x0=Math.min(a[0],b[0])-r,x1=Math.max(a[0],
     const f=frameOf(s),ox=f?f.ox||0:0,oy=f?f.oy||0:0,a2=[a[0]-ox,a[1]-oy],b2=[b[0]-ox,b[1]-oy];
     const rr=(r+s.w*.35)**2,pts=densify(s.p,Math.max(2,s.w*.35)),segs=[[a2,b2]];
     if(s.els)for(const id of s.els){const el=f?elFor(f,id):els.get(id);if(el)for(const{m}of imagesFor(el,s)){const mi=inv(m);segs.push([ap(mi,a2[0],a2[1]),ap(mi,b2[0],b2[1])]);}}
+    if(s.g)for(const el of els.values())if(el.kind==='inv'){const mi=inv(invT(el));segs.push([ap(mi,a2[0],a2[1]),ap(mi,b2[0],b2[1])]);}
     let keep=pts.map(p=>segs.every(([u,v])=>dist2Seg(p,u,v)>rr));if(s.f){const c=[(s.bb[0]+s.bb[2])/2,(s.bb[1]+s.bb[3])/2],hr=(r+(s.bb[2]-s.bb[0])/2)**2;keep=segs.every(([u,v])=>dist2Seg(c,u,v)>hr)?keep.map(()=>true):keep.map(()=>false);}if(keep.every(Boolean))continue;
     if(!erasing.made.has(k)&&!erasing.orig.has(k))erasing.orig.set(k,{...s,p:s.p.map(q=>q.slice())});
     M.delete(k);erasing.made.delete(k);
@@ -743,10 +744,11 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
     clearSel();selRect={a:p,b:p};cur={kind:'selrect',id:e.pointerId};draw();return;}
   if(layer==='ink'&&lyView(curLy).hidden&&tool!=='sel'){toast('このレイヤーは隠しています。表示してから描いてください');return;}
   const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:ME.color,w:+$('#size').value,ly:layer==='ink'&&curLy!=='base'?curLy:undefined,t:Date.now(),els:use.length?use:undefined};
-  if(tool==='dot'){cur={kind:'dot',id:e.pointerId,L:Lr,base,cells:new Set(),keys:[],last:p};paintCell(p);draw();return;}
+  if(tool==='dot'){const xf=layer==='ink'?writeXform(use):null;if(xf&&xf.ground){base.g=1;base.els=undefined;}cur={kind:'dot',id:e.pointerId,L:Lr,base,cells:new Set(),keys:[],last:p,wm:xf&&xf.m};paintCell(p);draw();return;}
+  const xf=layer==='ink'?writeXform(use):null;if(xf&&xf.ground){base.g=1;base.els=undefined;}
   const k=Lr.key();
-  if(tool==='shape'){const a0=snapP(p),s=prep({...base,p:[a0,a0]});Lr.map.set(k,s);cur={kind:'shape',k,id:e.pointerId,s,a:a0,L:Lr,touch:e.pointerType==='touch'};draw();return;}
-  const s=prep({...base,p:[snapP(p)]});Lr.map.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,L:Lr,lastSend:0,t0:performance.now(),touch:e.pointerType==='touch'};draw();});
+  if(tool==='shape'){const a0=snapP(p);cur={wm:xf&&xf.m};const s=prep({...base,p:[wx(a0),wx(a0)]});Lr.map.set(k,s);cur={kind:'shape',wm:xf&&xf.m,k,id:e.pointerId,s,a:a0,L:Lr,touch:e.pointerType==='touch'};draw();return;}
+  cur={wm:xf&&xf.m};const s=prep({...base,p:[wx(snapP(p))]});Lr.map.set(k,s);cur={kind:'pen',wm:xf&&xf.m,last:snapP(p),k,id:e.pointerId,s,L:Lr,lastSend:0,t0:performance.now(),touch:e.pointerType==='touch'};draw();});
 cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY;}
   const w=toW(e.clientX,e.clientY);if(net&&(e.pointerType!=='touch'||cur))sendCursor(w[0],w[1]);
   if(tool==='era'&&e.pointerType!=='touch'){eraHint=w;if(!cur)draw();}
@@ -770,11 +772,11 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
   if(cur.kind==='selrect'){selRect.b=clampP(toW(e.clientX,e.clientY));draw();return;}
   if(cur.kind==='selmove'){const w=toW(e.clientX,e.clientY);selApply(Tm(Math.round(w[0]-cur.w0[0]),Math.round(w[1]-cur.w0[1])));return;}
   if(cur.kind==='dot'){for(const ev of(e.getCoalescedEvents?e.getCoalescedEvents():[e])){const q=clampP(toW(ev.clientX,ev.clientY)),l=cur.last||q,n=Math.max(1,Math.ceil(Math.hypot(q[0]-l[0],q[1]-l[1])/(GS/3)));for(let i=1;i<=n;i++)paintCell([l[0]+(q[0]-l[0])*i/n,l[1]+(q[1]-l[1])*i/n]);cur.last=q;}draw();return;}
-  if(cur.kind==='shape'){cur.s.p=shapePts(cur.a,snapP(clampP(toW(e.clientX,e.clientY))),e.shiftKey);prep(cur.s);draw();return;}
+  if(cur.kind==='shape'){cur.s.p=shapePts(cur.a,snapP(clampP(toW(e.clientX,e.clientY))),e.shiftKey).map(wx);prep(cur.s);draw();return;}
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of evs){const p=clampP(toW(ev.clientX,ev.clientY));
     if(cur.kind==='era'){eraseSeg(cur.last,p);cur.last=p;eraHint=p;continue;}
-    const l=cur.s.p[cur.s.p.length-1];if(snap){const r0=cur.raw||l,n=Math.max(1,Math.ceil(Math.hypot(p[0]-r0[0],p[1]-r0[1])/(GS/3)));for(let i=1;i<=n;i++){const q=snapP([r0[0]+(p[0]-r0[0])*i/n,r0[1]+(p[1]-r0[1])*i/n]),z=cur.s.p[cur.s.p.length-1];if(q[0]!==z[0]||q[1]!==z[1])cur.s.p.push(q);}cur.raw=p;}else if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
+    const l=cur.last;if(snap){const r0=cur.raw||l,n=Math.max(1,Math.ceil(Math.hypot(p[0]-r0[0],p[1]-r0[1])/(GS/3)));for(let i=1;i<=n;i++){const q=snapP([r0[0]+(p[0]-r0[0])*i/n,r0[1]+(p[1]-r0[1])*i/n]),z=cur.last;if(q[0]!==z[0]||q[1]!==z[1]){cur.s.p.push(wx(q));cur.last=q;}}cur.raw=p;}else if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5){cur.s.p.push(wx(p));cur.last=p;}}
   if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(cur.L===INKL&&n-cur.lastSend>90&&!(cur.touch&&n-cur.t0<250)){cur.lastSend=n;cur.sent=true;net.put(cur.k,wire(cur.s));}}
   draw();});
 function finishStroke(){if(!cur)return;
@@ -814,7 +816,7 @@ function enterRoom(code){
     else if(c==='layers'){renderLayers();draw();}
     else{frameCache=null;renderEls();draw();}};
   net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k&&!(draft&&draft.isNew)){editId=null;draft=null;}renderEls();draw();};
-  useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;loadSketch();loadSamples();curLy=ls.get('nb-ly-'+code,'base');try{lyViews=JSON.parse(ls.get('nb-lyv-'+code,'{}'))||{};}catch(_){lyViews={};}
+  useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;try{wcMap=JSON.parse(ls.get('nb-wc-'+code,'{}'))||{};}catch(_){wcMap={};}invWrite=ls.get('nb-wi-'+code,'')||null;loadSketch();loadSamples();curLy=ls.get('nb-ly-'+code,'base');try{lyViews=JSON.parse(ls.get('nb-lyv-'+code,'{}'))||{};}catch(_){lyViews={};}
   net.h.meta=m=>{meta=m||{};paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();renderPaperP();renderLayers();draw();};
   net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();renderVote();checkVote();draw();};
   net.h.cursor=(u,p)=>{if(!p)cursors.delete(u);else cursors.set(u,{...p,seen:Date.now()});draw();};
@@ -887,8 +889,8 @@ function shapePts(a,b,sq){let dx=b[0]-a[0],dy=b[1]-a[1];
 function paintCell(p){const i=Math.floor(p[0]/GS),j=Math.floor(p[1]/GS),key=i+','+j;if(cur.cells.has(key))return;cur.cells.add(key);
   const x=i*GS,y=j*GS;
   // すでに自分が塗ったマスなら重ねない
-  for(const s of cur.L.map.values())if(s.f&&s.u===UID&&s.p[0][0]===x&&s.p[0][1]===y)return;
-  const k=cur.L.key();cur.L.map.set(k,prep({...cur.base,w:1,f:1,p:[[x,y],[x+GS,y],[x+GS,y+GS],[x,y+GS]]}));cur.keys.push(k);}
+  if(!cur.wm)for(const s of cur.L.map.values())if(s.f&&s.u===UID&&s.p[0][0]===x&&s.p[0][1]===y)return;
+  const k=cur.L.key();cur.L.map.set(k,prep({...cur.base,w:1,f:1,p:[[x,y],[x+GS,y],[x+GS,y+GS],[x,y+GS]].map(wx)}));cur.keys.push(k);}
 
 /* ===== 見本の字（自分だけ） ===== */
 let samples=[],selSample=null,sFont='sans';
@@ -967,6 +969,15 @@ $('#reqCards').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;con
   if(e.target.closest('[data-ok]')){const el=els.get(r.el);if(el){el.mv=r.from;pushEl(r.el,el);}}
   if(e.target.closest('[data-ok]')||e.target.closest('[data-ng]'))net.delC('reqs',r._id);};
 
+/* ===== どのコピーに描き込むか（自分だけ） ===== */
+let wcMap={},invWrite=null; // wcMap[仕掛け]=像の番号（0 は原本）、invWrite=出す側に描く図地反転
+const saveWc=()=>{ls.set('nb-wc-'+roomCode,JSON.stringify(wcMap));ls.set('nb-wi-'+roomCode,invWrite||'');};
+const copyCount=el=>el.kind==='mir'?2:el.kind==='inv'?2:el.kind==='til'?0:el.n;
+// 描いた点を、原本の位置に戻す行列
+function writeXform(use){if(invWrite){const el=els.get(invWrite);if(el&&el.kind==='inv')return{m:inv(invT(el)),inv:el};}
+  for(const id of use){const k=wcMap[id]|0,el=els.get(id);if(!el||k<=0)continue;const im=images(el)[k-1];if(im)return{m:inv(im)};}return null;}
+const wx=p=>cur&&cur.wm?(q=>[Math.round(q[0]),Math.round(q[1])])(ap(cur.wm,p[0],p[1])):p;
+
 /* ===== 仕掛けの板 ===== */
 let useSet=new Set(),roomCode='',placing=null,delArm=0;
 const saveUse=()=>ls.set('nb-use-'+roomCode,JSON.stringify([...useSet]));
@@ -981,14 +992,19 @@ function renderEls(){
   for(const id of[...useSet]){const el=els.get(id);if(el&&!canUse(el))useSet.delete(id);}
   $('#elList').innerHTML=list.map(el=>{const m=members[el.u],who=el.u===UID?'あなた':(m?m.n:'不在の人'),ok=canUse(el);
     if(el._new)return`<li data-id="${el._id}" class="sel"><input type="checkbox" disabled aria-label="設定後に使えます"><i style="background:${esc(ME.color)}"></i><span class="nm">${elLabel(el)}（設定中）</span></li>`;
-    return`<li data-id="${el._id}" class="${el._id===editId?'sel':''}"><input type="checkbox" data-use ${useSet.has(el._id)&&ok?'checked':''} ${ok?'':'disabled'} aria-label="この仕掛けで描く"><i style="background:${esc((m&&m.c)||el.c||'#999')}"></i><span class="nm">${elLabel(el)}（${esc(who)}）</span><button class="btn mini" type="button" data-edit>${el.u===UID?'設定':'詳しく'}</button></li>`;}).join('');
+    const nc=copyCount(el),wc=el.kind==='inv'?(invWrite===el._id?1:0):(wcMap[el._id]|0);
+    const wsel=(el.kind==='inv'||(nc>1&&ok))?`<select data-wc title="描き込むコピー" style="font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;padding:1px 2px;max-width:5.5em">${el.kind==='inv'?`<option value="0" ${wc?'':'selected'}>元に描く</option><option value="1" ${wc?'selected':''}>出す側</option>`:Array.from({length:nc},(_,i)=>`<option value="${i}" ${i===wc?'selected':''}>${i?`${i+1}つ目`:'原本'}</option>`).join('')}</select>`:'';
+    return`<li data-id="${el._id}" class="${el._id===editId?'sel':''}"><input type="checkbox" data-use ${useSet.has(el._id)&&ok?'checked':''} ${ok?'':'disabled'} aria-label="この仕掛けで描く"><i style="background:${esc((m&&m.c)||el.c||'#999')}"></i><span class="nm">${elLabel(el)}（${esc(who)}）</span>${wsel}<button class="btn mini" type="button" data-edit>${el.u===UID?'設定':'詳しく'}</button></li>`;}).join('');
   $('#elHint').hidden=!list.length;
   $('#frList').innerHTML=[...frames.values()].map(f=>{const m=members[f.u],mine=f.u===UID;return`<li data-f="${f._id}"><i style="background:${esc((m&&m.c)||'#999')}"></i><span class="nm">固定枠（${mine?'あなた':esc(m?m.n:'不在の人')}）</span>${mine?`<button class="btn mini" type="button" data-unfix>${unfixArm===f._id?'本当に解く':'解く'}</button>`:''}</li>`;}).join('');
   renderEdit();}
 let unfixArm=null;
 $('#frList').onclick=e=>{const li=e.target.closest('[data-f]');if(!li||!e.target.closest('[data-unfix]'))return;const id=li.dataset.f;
   if(unfixArm===id){unfixArm=null;unfixFrame(id);}else{unfixArm=id;toast('固定を解くと、中の線は今の仕掛けで写し直されます。もう一度押すと解きます');setTimeout(()=>{if(unfixArm===id){unfixArm=null;renderEls();}},4000);}renderEls();};
-$('#elList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;
+$('#elList').onchange=e=>{const sel=e.target.closest('[data-wc]');if(!sel)return;const id=sel.closest('li').dataset.id,el=els.get(id),v=+sel.value;
+  if(el.kind==='inv'){invWrite=v?id:null;if(v)toast('出す側に描くと、出す側では白抜き（地）に、元の範囲では線（図）になります');}
+  else{wcMap[id]=v;if(v&&!useSet.has(id)){useSet.add(id);saveUse();}}saveWc();renderEls();draw();};
+$('#elList').onclick=e=>{if(e.target.closest('[data-wc]'))return;const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;
   if(e.target.matches('[data-use]')){if(e.target.checked)useSet.add(id);else useSet.delete(id);saveUse();return;}
   if(e.target.closest('[data-edit]')){if(editId===id&&!(draft&&draft.isNew))closeEdit();else{if(draft&&draft.isNew)draft=null;openEdit(id);}}};
 function numF(lab,key,min,max,step,val){return`<div class="f"><span style="min-width:4.5em">${lab}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><input type="number" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;}
