@@ -158,7 +158,15 @@ a.btn{text-decoration:none;color:inherit}
 
 <script>
 /* ===== Firebase の設定（Firebase コンソールの「マイアプリ」からコピーしたもの） ===== */
-const FIREBASE_CONFIG = null; /*@@FIREBASE@@*/
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBOhxMfmeriXLIWBGCj3jqLry6K_r2xBZc",
+  authDomain: "ambi-cha.firebaseapp.com",
+  databaseURL: "https://ambi-cha-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ambi-cha",
+  storageBucket: "ambi-cha.firebasestorage.app",
+  messagingSenderId: "216914240402",
+  appId: "1:216914240402:web:0482c807b16d755668d74b"
+};
 
 const $=s=>document.querySelector(s);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1800);};
