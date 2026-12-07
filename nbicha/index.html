@@ -206,6 +206,7 @@ body.bare .viewbar .opt{display:none}
       <button class="btn mini" type="button" data-add="gli">＋映進</button>
       <button class="btn mini" type="button" data-add="sup">＋重畳</button>
       <button class="btn mini" type="button" data-add="til">＋敷詰</button>
+      <button class="btn mini" type="button" data-add="inv" title="範囲を写して、図と地を入れ替えて別の場所に出す">＋図地反転</button>
       <button class="btn mini" type="button" data-add="frame" title="自分の仕掛けで写された線を固定する">＋固定枠</button>
     </div>
     <div class="seg" id="tilSeg" hidden>
@@ -500,13 +501,13 @@ function tilImages(el,s){const sig=el._id+'|'+tilSig(el);s._til=s._til||{};if(s.
   const list=orbit(tilG(el),R,c,0,1500).filter(o=>!(o.i===0&&Math.abs(o.m[4])<1e-6&&Math.abs(o.m[5])<1e-6&&Math.abs(o.m[0]-1)<1e-9)).map(o=>({m:o.m,k:o.i}));
   s._til[el._id]={sig,list};return list;}
 function imagesFor(el,s){return el.kind==='til'?tilImages(el,s):images(el).map((m,k)=>({m,k:k+1}));}
-function images(el){if(el._imgs)return el._imgs;let out=[];
+function images(el){if(el._imgs)return el._imgs;let out=[];if(el.kind==='inv')return el._imgs=out;
   if(el.kind==='mir')out=[Mm(rad(el.a),el.x,el.y)];
   else if(el.kind==='rot'){for(let k=1;k<el.n;k++)out.push(Rm(2*Math.PI*k/el.n,el.x,el.y));}
   else{const g=elGen(el);let m=g;for(let k=1;k<el.n;k++){out.push(m);m=mul(g,m);}}
   return el._imgs=out;}
-const elLabel=el=>el.kind==='til'?`敷詰 ${el.grp}`:el.kind==='mir'?'鏡像':el.kind==='rot'?`回転 ×${el.n}`:el.kind==='gli'?`映進 ×${el.n}`:`重畳・${SUB[el.sub]} ×${el.n}`;
-const canUse=el=>el&&(el.u===UID||el.share);
+const elLabel=el=>el.kind==='inv'?`図地反転${el.mir?'・鏡像':''}${el.a?`・${el.a}°`:''}`:el.kind==='til'?`敷詰 ${el.grp}`:el.kind==='mir'?'鏡像':el.kind==='rot'?`回転 ×${el.n}`:el.kind==='gli'?`映進 ×${el.n}`:`重畳・${SUB[el.sub]} ×${el.n}`;
+const canUse=el=>el&&el.kind!=='inv'&&(el.u===UID||el.share);
 const isHost=()=>meta.owner===UID;
 const canEdit=el=>!!el&&(el.u===UID||el.mv===UID||(isHost()&&el.unlock));
 const reqs=new Map(),frames=new Map();let frameCache=null;
@@ -532,7 +533,7 @@ const LY=()=>layer==='sketch'?SKL:INKL;
 function loadSketch(){sketch.clear();try{const o=JSON.parse(ls.get('nb-sketch-'+roomCode,'{}')||'{}');for(const k in o)sketch.set(k,prep({...o[k],p:dec(o[k].p)}));}catch(_){}}
 
 /* ===== 表示 ===== */
-const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+const cv=$('#cv');let ctx=cv.getContext('2d');const mainCtx=ctx;let invCv=null;let W=0,H=0,DPR=1;
 const V={s:1,tx:0,ty:0,flip:false};       // 画面 = s·(±世界) + t
 let paper={...DEFAULT_PAPER},meta={},grid=ls.get('nb-grid','1')==='1';
 const mat=()=>V.flip?[-V.s,0,0,-V.s,V.tx,V.ty]:[V.s,0,0,V.s,V.tx,V.ty];
@@ -554,6 +555,16 @@ function drawFrame(f,px){const ox=f.ox||0,oy=f.oy||0,m=members[f.u],col=(m&&m.c)
   if(!f._new){ctx.fillStyle=col;ctx.font=`700 ${12*px}px "Zen Kaku Gothic New",sans-serif`;ctx.fillText('固定・'+(f.u===UID?'あなた':(m?m.n:'不在の人')),f.x0+ox,f.y0+oy-6*px);}
   ctx.restore();}
 const normR=(a,b)=>({x0:Math.min(a[0],b[0]),y0:Math.min(a[1],b[1]),x1:Math.max(a[0],b[0]),y1:Math.max(a[1],b[1])});
+// 図地反転
+function invSrcC(el){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of el.rects){x0=Math.min(x0,r[0]);y0=Math.min(y0,r[1]);x1=Math.max(x1,r[2]);y1=Math.max(y1,r[3]);}return[(x0+x1)/2,(y0+y1)/2];}
+function invT(el){const c=invSrcC(el);let m=Tm(-c[0],-c[1]);if(el.mir)m=mul([-1,0,0,1,0,0],m);return mul(Tm(el.tx,el.ty),mul(Rm(rad(el.a||0),0,0),m));}
+const rectsPath=(g,rs)=>{g.beginPath();for(const r of rs)g.rect(r[0],r[1],r[2]-r[0],r[3]-r[1]);};
+function drawInv(el,drawInk){if(!invCv)invCv=document.createElement('canvas');if(invCv.width!==cv.width||invCv.height!==cv.height){invCv.width=cv.width;invCv.height=cv.height;}
+  const g=invCv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,invCv.width,invCv.height);
+  const m=mat();g.setTransform(m[0]*DPR,0,0,m[3]*DPR,m[4]*DPR,m[5]*DPR);g.save();g.transform(...invT(el));
+  rectsPath(g,el.rects);g.fillStyle=el.ic||'#14151B';g.fill();g.clip();g.globalCompositeOperation='destination-out';g.lineCap='round';g.lineJoin='round';
+  const saved=ctx;ctx=g;try{drawInk(true);}finally{ctx=saved;}
+  g.restore();ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(invCv,0,0);ctx.restore();}
 // 仕掛けの記号
 function drawSym(el,px,isDraft){const col=(members[el.u]&&members[el.u].c)||el.c||'#B0233F',L=1e5,t=rad(el.a),d=[Math.cos(t),Math.sin(t)],sel=el._id===editId;
   if(isDraft){ctx.save();ctx.globalAlpha=.9;}
@@ -561,7 +572,11 @@ function drawSym(el,px,isDraft){const col=(members[el.u]&&members[el.u].c)||el.c
   const line=(dash)=>{ctx.setLineDash(dash?[10*px,7*px]:[]);ctx.beginPath();ctx.moveTo(el.x-d[0]*L,el.y-d[1]*L);ctx.lineTo(el.x+d[0]*L,el.y+d[1]*L);ctx.stroke();ctx.setLineDash([]);};
   const arrow=(x0,y0,x1,y1)=>{ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();const a=Math.atan2(y1-y0,x1-x0),h=11*px;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-h*Math.cos(a-.45),y1-h*Math.sin(a-.45));ctx.lineTo(x1-h*Math.cos(a+.45),y1-h*Math.sin(a+.45));ctx.closePath();ctx.fill();};
   const poly=(n,r)=>{ctx.beginPath();if(n===2)ctx.ellipse(el.x,el.y,r*1.3,r*.62,0,0,Math.PI*2);else for(let i=0;i<n;i++){const a=-Math.PI/2+2*Math.PI*i/n;i?ctx.lineTo(el.x+r*Math.cos(a),el.y+r*Math.sin(a)):ctx.moveTo(el.x+r*Math.cos(a),el.y+r*Math.sin(a));}ctx.closePath();ctx.fill();ctx.lineWidth=2*px;ctx.strokeStyle='#fff';ctx.stroke();};
-  if(el.kind==='til'){drawTilSym(el,px,col);}
+  if(el.kind==='inv'){const T=invT(el),c=invSrcC(el);ctx.setLineDash([7*px,5*px]);rectsPath(ctx,el.rects);ctx.stroke();ctx.setLineDash([]);
+    ctx.save();ctx.transform(...T);rectsPath(ctx,el.rects);ctx.lineWidth=2.2*px;ctx.stroke();ctx.restore();
+    const tc=ap(T,c[0],c[1]);ctx.globalAlpha=.6;arrow(c[0],c[1],tc[0],tc[1]);ctx.globalAlpha=1;
+    ctx.font=`700 ${12*px}px "Zen Kaku Gothic New",sans-serif`;ctx.fillText('図地反転',tc[0]+10*px,tc[1]-10*px);}
+  else if(el.kind==='til'){drawTilSym(el,px,col);}
   else if(el.kind==='mir')line(false);
   else if(el.kind==='rot')poly(Math.min(el.n,8),10*px);
   else if(el.kind==='gli'||el.sub==='gli'){line(true);arrow(el.x,el.y,el.x+d[0]*el.d,el.y+d[1]*el.d);}
@@ -569,7 +584,8 @@ function drawSym(el,px,isDraft){const col=(members[el.u]&&members[el.u].c)||el.c
   else if(el.sub==='rot'){poly(2,8*px);ctx.beginPath();ctx.arc(el.x,el.y,40*px,-Math.PI/2,-Math.PI/2+rad(el.al));ctx.lineWidth=2*px;ctx.strokeStyle=col;ctx.stroke();}
   if(sel&&isDraft){for(const h of handlesOf(el)){ctx.beginPath();ctx.arc(h.x,h.y,(h.k==='c'?15:7)*px,0,Math.PI*2);if(h.k!=='c'){ctx.fillStyle='#fff';ctx.fill();}ctx.lineWidth=2.5*px;ctx.strokeStyle=col;ctx.setLineDash(h.k==='c'?[5*px,4*px]:[]);ctx.stroke();ctx.setLineDash([]);}}
   ctx.restore();if(isDraft)ctx.restore();}
-function symDist(el,w){if(el.kind==='til'){const inX=w[0]>=el.fx0&&w[0]<=el.fx1,inY=w[1]>=el.fy0&&w[1]<=el.fy1;let d=Math.hypot(w[0]-el.x,w[1]-el.y);if(inY)d=Math.min(d,Math.abs(w[0]-el.fx0),Math.abs(w[0]-el.fx1));if(inX)d=Math.min(d,Math.abs(w[1]-el.fy0),Math.abs(w[1]-el.fy1));return d;}
+function symDist(el,w){if(el.kind==='inv'){let d=Math.hypot(w[0]-el.tx,w[1]-el.ty);for(const r of el.rects)if(w[0]>=r[0]&&w[0]<=r[2]&&w[1]>=r[1]&&w[1]<=r[3])d=Math.min(d,Math.min(w[0]-r[0],r[2]-w[0],w[1]-r[1],r[3]-w[1]));return d;}
+  if(el.kind==='til'){const inX=w[0]>=el.fx0&&w[0]<=el.fx1,inY=w[1]>=el.fy0&&w[1]<=el.fy1;let d=Math.hypot(w[0]-el.x,w[1]-el.y);if(inY)d=Math.min(d,Math.abs(w[0]-el.fx0),Math.abs(w[0]-el.fx1));if(inX)d=Math.min(d,Math.abs(w[1]-el.fy0),Math.abs(w[1]-el.fy1));return d;}
   const t=rad(el.a),d=[Math.cos(t),Math.sin(t)],dx=w[0]-el.x,dy=w[1]-el.y,c=Math.hypot(dx,dy);
   if(el.kind==='mir'||el.kind==='gli'||el.sub==='gli')return Math.min(c,Math.abs(-d[1]*dx+d[0]*dy)+ (c>400/V.s?1e9:0));
   return c;}
@@ -585,7 +601,8 @@ function drawTilSym(el,px,col){const G=tilG(el),B=basis(G),Bi=inv(B);
   ctx.restore();
   ctx.font=`700 ${13*px}px "IBM Plex Mono",monospace`;ctx.fillText(el.grp,el.fx0+6*px,el.fy0-6*px);}
 // 動かすための取っ手（持ち主だけ）：c = 位置、k = 向き・量
-function handlesOf(el){const out=[{k:'c',x:el.x,y:el.y}],t=rad(el.a),d=[Math.cos(t),Math.sin(t)];
+function handlesOf(el){if(el.kind==='inv'){const t=rad(el.a||0),L=90/V.s;return[{k:'c',x:el.tx,y:el.ty},{k:'a',x:el.tx+Math.cos(t-Math.PI/2)*L,y:el.ty+Math.sin(t-Math.PI/2)*L}];}
+  const out=[{k:'c',x:el.x,y:el.y}],t=rad(el.a),d=[Math.cos(t),Math.sin(t)];
   if(el.kind==='til'){const B=basis(tilG(el));out.push({k:'v',x:el.x+B[0],y:el.y+B[1]});const lat=el.cat==='wall'&&GROUPS[el.grp].lat;
     if(lat&&lat!=='sq'&&lat!=='hex')out.push({k:'w',x:el.x+B[2],y:el.y+B[3]});
     out.push({k:'f0',x:el.fx0,y:el.fy0},{k:'f1',x:el.fx1,y:el.fy1});return out;}
@@ -615,20 +632,26 @@ function render(){
   // 見本の字（自分だけ）
   for(const t of samples){ctx.save();ctx.fillStyle=t.id===selSample?'rgba(43,90,200,.22)':'rgba(20,21,27,.13)';ctx.font=`900 ${t.size}px ${t.font==='serif'?'"Noto Serif JP",serif':'"Noto Sans JP",sans-serif'}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.txt,t.x,t.y);
     if(t.id===selSample&&tool==='text'){const w=ctx.measureText(t.txt).width;ctx.strokeStyle='rgba(43,90,200,.8)';ctx.lineWidth=1.5*px;ctx.setLineDash([6*px,4*px]);ctx.strokeRect(t.x-w/2,t.y-t.size/2,w,t.size);}ctx.restore();}
+  const drawInk=(noCull)=>{
   const ord=layerOrder(),rank=new Map(ord.map((l,i)=>[l.id,i]));
   const list=[...strokes.values()].filter(s=>!lyView(s.ly||'base').hidden).sort((p,q)=>((rank.get(p.ly||'base')??0)-(rank.get(q.ly||'base')??0))||((p.t||0)-(q.t||0)));
   for(const s of list){const bb=s.bb,f=frameOf(s);ctx.lineWidth=s.w;ctx.globalAlpha=lyView(s.ly||'base').alpha;if(f){ctx.save();ctx.translate(f.ox||0,f.oy||0);}
-    if(f||!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;paint(s);}
+    if(noCull||f||!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;paint(s);}
     if(s.els)for(const id of s.els){const el=elFor(f,id);if(!el)continue;
       if(el.kind==='til'){ctx.save();ctx.beginPath();ctx.rect(el.fx0,el.fy0,el.fx1-el.fx0,el.fy1-el.fy0);ctx.clip();}
       for(const{m,k}of imagesFor(el,s)){ctx.save();ctx.transform(...m);ctx.strokeStyle=co?COSET[k%COSET.length]:s.c;paint(s);ctx.restore();}
       if(el.kind==='til')ctx.restore();}
     if(f)ctx.restore();}
-  ctx.globalAlpha=1;
+  ctx.globalAlpha=1;};
+  drawInk(false);
+  // 図地反転：写し先の範囲を塗り、そこから元の範囲の線を写して抜く
+  for(const el0 of els.values()){const el=getEl(el0._id);if(el.kind==='inv'&&el.rects&&el.rects.length)drawInv(el,drawInk);}
+  if(draft&&draft.isNew&&draft.el.kind==='inv'&&draft.el.rects.length)drawInv(draft.el,drawInk);
   ctx.restore();
   // 固定枠
   if(V_sym||tool==='axis')for(const f of frames.values())drawFrame(f,px);
-  if(frameDrag)drawFrame({x0:Math.min(frameDrag.a[0],frameDrag.b[0]),y0:Math.min(frameDrag.a[1],frameDrag.b[1]),x1:Math.max(frameDrag.a[0],frameDrag.b[0]),y1:Math.max(frameDrag.a[1],frameDrag.b[1]),u:UID,_new:1},px);
+  if(frameDrag&&frameDrag.inv){const r=normR(frameDrag.a,frameDrag.b);ctx.save();ctx.fillStyle='rgba(20,21,27,.12)';ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);ctx.restore();}
+  else if(frameDrag)drawFrame({x0:Math.min(frameDrag.a[0],frameDrag.b[0]),y0:Math.min(frameDrag.a[1],frameDrag.b[1]),x1:Math.max(frameDrag.a[0],frameDrag.b[0]),y1:Math.max(frameDrag.a[1],frameDrag.b[1]),u:UID,_new:1},px);
   if(V_sym||draft){ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();if(V_sym)for(const el of els.values())if(!(draft&&draft.id===el._id))drawSym(el,px);if(draft)drawSym(draft.el,px,true);ctx.restore();}
   // 範囲選択
   if(selRect){const r=normR(selRect.a,selRect.b);ctx.save();ctx.strokeStyle='rgba(43,90,200,.9)';ctx.lineWidth=1.5*px;ctx.setLineDash([6*px,4*px]);ctx.fillStyle='rgba(43,90,200,.06)';ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);ctx.strokeRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);ctx.restore();}
@@ -701,7 +724,7 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
   if(cur)return;
   const p=clampP(toW(e.clientX,e.clientY));
   if(tool==='axis'){
-    if(placing&&placing.kind==='frame'){frameDrag={id:e.pointerId,a:p,b:p};cur={kind:'framenew',id:e.pointerId};return;}
+    if(placing&&(placing.kind==='frame'||placing.kind==='inv'||placing.kind==='invadd')){const q=snapP(p);frameDrag={id:e.pointerId,a:q,b:q,inv:placing.kind!=='frame'};cur={kind:'framenew',id:e.pointerId};return;}
     // 自分の固定枠の縁をつかむと、枠ごと動かす
     for(const f of frames.values()){if(f.u!==UID)continue;const ox=f.ox||0,oy=f.oy||0,w=toW(e.clientX,e.clientY),t=14/V.s;
       const inR=w[0]>f.x0+ox-t&&w[0]<f.x1+ox+t&&w[1]>f.y0+oy-t&&w[1]<f.y1+oy+t,inner=w[0]>f.x0+ox+t&&w[0]<f.x1+ox-t&&w[1]>f.y0+oy+t&&w[1]<f.y1+oy-t;
@@ -731,10 +754,11 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
     const s=Math.max(.05,Math.min(20,gest.s*d/gest.d)),f=s/gest.s;V.s=s;V.tx=m[0]+(gest.tx-gest.m[0])*f;V.ty=m[1]+(gest.ty-gest.m[1])*f;draw();return;}
   if(panDrag&&e.pointerId===panDrag.id){V.tx=panDrag.tx+e.clientX-panDrag.x;V.ty=panDrag.ty+e.clientY-panDrag.y;draw();return;}
   if(!cur||e.pointerId!==cur.id)return;
-  if(cur.kind==='framenew'){frameDrag.b=clampP(toW(e.clientX,e.clientY));draw();return;}
+  if(cur.kind==='framenew'){frameDrag.b=snapP(clampP(toW(e.clientX,e.clientY)));draw();return;}
   if(cur.kind==='frame'){const f=frames.get(cur.f);if(!f)return;const w=toW(e.clientX,e.clientY);f.ox=Math.round(cur.o0[0]+w[0]-cur.w0[0]);f.oy=Math.round(cur.o0[1]+w[1]-cur.w0[1]);draw();return;}
   if(cur.kind==='handle'){const el=draft&&draft.el;if(!el)return;const w=clampP(toW(e.clientX,e.clientY));
-    if(cur.h==='c'){el.x=w[0];el.y=w[1];}
+    if(el.kind==='inv'){if(cur.h==='c'){const q=snapP(w);el.tx=q[0];el.ty=q[1];}else{let a=Math.atan2(w[1]-el.ty,w[0]-el.tx)*180/Math.PI+90;if(!e.shiftKey)a=Math.round(a/15)*15;el.a=((a%360)+360)%360;}}
+    else if(cur.h==='c'){el.x=w[0];el.y=w[1];}
     else if(cur.h==='f0'){el.fx0=w[0];el.fy0=w[1];}
     else if(cur.h==='f1'){el.fx1=w[0];el.fy1=w[1];}
     else if(el.kind==='til'){const dx=w[0]-el.x,dy=w[1]-el.y,len=Math.max(30,Math.round(Math.hypot(dx,dy)));let a=Math.atan2(dy,dx)*180/Math.PI;
@@ -754,7 +778,13 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
   if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(cur.L===INKL&&n-cur.lastSend>90&&!(cur.touch&&n-cur.t0<250)){cur.lastSend=n;cur.sent=true;net.put(cur.k,wire(cur.s));}}
   draw();});
 function finishStroke(){if(!cur)return;
-  if(cur.kind==='framenew'){const fd=frameDrag;frameDrag=null;cur=null;setPlacing(null);makeFrame(fd);draw();return;}
+  if(cur.kind==='framenew'){const fd=frameDrag,pk=placing&&placing.kind;frameDrag=null;cur=null;setPlacing(null);
+    if(pk==='inv'||pk==='invadd'){const r=normR(fd.a,fd.b);if(r.x1-r.x0<10||r.y1-r.y0<10){toast('範囲が小さすぎます');draw();return;}const rc=[r.x0,r.y0,r.x1,r.y1];
+      if(pk==='invadd'&&draft&&draft.el.kind==='inv'){draft.el.rects=[...draft.el.rects,rc];renderEdit();}
+      else{const id=net.elKey(),w=r.x1-r.x0,el={u:UID,c:ME.color,kind:'inv',rects:[rc],tx:Math.round((r.x0+r.x1)/2+w+120),ty:Math.round((r.y0+r.y1)/2),a:0,mir:0,ic:ME.color.slice(0,7),share:false,t:Date.now(),_id:id};
+        draft={id,el,isNew:true};editId=id;delArm=0;renderEls();}
+      draw();return;}
+    makeFrame(fd);draw();return;}
   if(cur.kind==='frame'){const f=frames.get(cur.f);cur=null;if(f)net.putC('frames',f._id,frameWire(f));return;}if(cur.kind==='handle'){const el=draft&&draft.el;if(el&&el.kind==='til'){if(el.fx0>el.fx1)[el.fx0,el.fx1]=[el.fx1,el.fx0];if(el.fy0>el.fy1)[el.fy0,el.fy1]=[el.fy1,el.fy0];}cur=null;draw();return;}if(cur.kind==='pen'||cur.kind==='shape'){cur.L.put(cur.k,cur.s);undoStack.push({L:cur.L,add:[cur.k],del:[]});}
   else if(cur.kind==='dot'){for(const k of cur.keys)cur.L.put(k,cur.L.map.get(k));if(cur.keys.length)undoStack.push({L:cur.L,add:cur.keys,del:[]});}
   else if(cur.kind==='sample'){saveSamples();}
@@ -940,8 +970,8 @@ $('#reqCards').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;con
 /* ===== 仕掛けの板 ===== */
 let useSet=new Set(),roomCode='',placing=null,delArm=0;
 const saveUse=()=>ls.set('nb-use-'+roomCode,JSON.stringify([...useSet]));
-function pushEl(id,src){const el=src||els.get(id);if(!el)return;const v={};for(const k of['u','c','kind','sub','x','y','a','d','al','n','share','t','cat','grp','A','B','g','fx0','fy0','fx1','fy1','mv','unlock'])if(el[k]!==undefined)v[k]=el[k];net.putEl(id,v);}
-function setPlacing(p){placing=p;$('#placeNote').hidden=!p;if(p)$('#placeMsg').textContent=p.kind==='frame'?'固定したい範囲をドラッグで囲んでください。':'紙の上をタップすると、そこに置きます。';$('#supSeg').hidden=true;$('#tilSeg').hidden=true;if(p){if(draft&&draft.isNew)closeEdit();setTool('axis');}else setTool(tool);}
+function pushEl(id,src){const el=src||els.get(id);if(!el)return;const v={};for(const k of['u','c','kind','sub','x','y','a','d','al','n','share','t','cat','grp','A','B','g','fx0','fy0','fx1','fy1','mv','unlock','rects','tx','ty','mir','ic'])if(el[k]!==undefined)v[k]=el[k];net.putEl(id,v);}
+function setPlacing(p){if(p&&p.kind==='invadd'){placing=p;$('#placeNote').hidden=false;$('#placeMsg').textContent='足したい範囲をドラッグで囲んでください。';setTool('axis');return;}placing=p;$('#placeNote').hidden=!p;if(p)$('#placeMsg').textContent=p.kind==='frame'?'固定したい範囲をドラッグで囲んでください。':p.kind==='inv'||p.kind==='invadd'?'図地反転する範囲をドラッグで囲んでください（あとで描き足せます）。':'紙の上をタップすると、そこに置きます。';$('#supSeg').hidden=true;$('#tilSeg').hidden=true;if(p){if(draft&&draft.isNew)closeEdit();setTool('axis');}else setTool(tool);}
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;if(k==='sup'){$('#supSeg').hidden=!$('#supSeg').hidden;$('#tilSeg').hidden=true;return;}if(k==='til'){$('#tilSeg').hidden=!$('#tilSeg').hidden;$('#supSeg').hidden=true;return;}setPlacing({kind:k});});
 document.querySelectorAll('[data-til]').forEach(b=>b.onclick=()=>setPlacing({kind:'til',sub:b.dataset.til}));
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>setPlacing({kind:'sup',sub:b.dataset.sub}));
@@ -970,6 +1000,10 @@ function renderEdit(valsOnly){const box=$('#elEdit'),el=editId&&getEl(editId);if
     f+=numF('向き','a',0,359,1,el.a)+numF(el.cat==='frieze'?'周期':'辺 a','A',30,1500,1,el.A);
     if(lat&&lat!=='sq'&&lat!=='hex')f+=numF('辺 b','B',30,1500,1,el.B);
     if(lat==='obl')f+=numF('角度','g',20,160,1,el.g);}
+  if(el.kind==='inv'){f+=numF('回す角度','a',0,359,1,el.a||0)+`<label class="chk"><input type="checkbox" id="invMir" ${el.mir?'checked':''} ${mine?'':'disabled'}>鏡像にする（左右に裏返す）</label>
+      <div class="seg"><button class="btn mini" type="button" id="invAdd">範囲を描き足す</button><button class="btn mini" type="button" id="invPop" ${el.rects.length>1?'':'disabled'}>最後の範囲を消す</button></div>
+      <div class="f"><span style="min-width:4.5em">出す色</span><span class="sw" style="background:${esc(el.ic||'#14151B')};pointer-events:none"></span><button class="btn mini" type="button" id="invCol">今のペンの色にする</button></div>
+      <p class="note" style="margin:0">点線の範囲の図と地を入れ替えて、実線の場所に出します。範囲は ${el.rects.length} つ。</p>`;}
   if(el.kind==='mir')f+=numF('軸の向き','a',0,359,1,el.a);
   if(el.kind==='rot')f+=numF('像の数','n',2,12,1,el.n);
   if(el.kind==='gli'||el.sub==='gli')f+=numF('軸の向き','a',0,359,1,el.a)+numF('ずらす量','d',20,2000,1,el.d)+numF('像の数','n',2,24,1,el.n);
@@ -978,7 +1012,7 @@ function renderEdit(valsOnly){const box=$('#elEdit'),el=editId&&getEl(editId);if
   const isNew=draft&&draft.isNew;
   const rq=reqs.get(editId+'_'+UID),hostLock=isHost()&&!own?`<label class="chk"><input type="checkbox" id="elUnlock" ${el.unlock?'checked':''}>ロックを外す（部屋の主として動かす）</label>`:'';
   const who=own?'':`<p class="note" style="margin:0">持ち主：${esc(m?m.n:'不在の人')}${el.mv===UID?'（あなたが動かすのを許可されています）':''}</p>`;
-  box.innerHTML=`<h4>${elLabel(el)}${isNew?'（新しく置く）':''}</h4>`+(mine?who+f+(own?`<label class="chk"><input type="checkbox" id="elShare" ${el.share?'checked':''}>他の人もこの仕掛けで描ける</label>`:'')+hostLock+`
+  box.innerHTML=`<h4>${elLabel(el)}${isNew?'（新しく置く）':''}</h4>`+(mine?who+f+(own&&el.kind!=='inv'?`<label class="chk"><input type="checkbox" id="elShare" ${el.share?'checked':''}>他の人もこの仕掛けで描ける</label>`:'')+hostLock+`
     <p class="note">軸モードで、紙の上の点線の丸をドラッグすると位置を、白い丸で向きや量（敷詰では格子の辺や枠の角）を変えられます。「設定する」を押すまでは、あなたの画面だけの仮の姿です。</p>
     <div class="seg"><button class="btn mini primary" type="button" id="elOk">設定する</button><button class="btn mini" type="button" id="elClose">やめる</button>${isNew||!own?'':`<button class="btn mini" type="button" id="elDel">${delArm?'もう一度押すと消えます':'この仕掛けを消す'}</button>`}</div>`
     :`<p class="note">持ち主：${esc(m?m.n:'不在の人')}。${el.share?'この仕掛けで描けます。':'持ち主だけが描ける設定です。'}動かすには持ち主の承認が要ります。</p>${hostLock}
@@ -988,6 +1022,10 @@ function renderEdit(valsOnly){const box=$('#elEdit'),el=editId&&getEl(editId);if
   box.querySelectorAll('[data-k]').forEach(inp=>inp.oninput=()=>{if(!mine)return;const k=inp.dataset.k;let v=+inp.value;if(isNaN(v))return;v=Math.max(+inp.min,Math.min(+inp.max,v));el[k]=v;el._imgs=null;
     box.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==inp)o.value=v;});box.querySelector('h4').textContent=elLabel(el)+(isNew?'（新しく置く）':'');const nm=document.querySelector(`#elList li[data-id="${editId}"] .nm`);if(nm&&isNew)nm.textContent=elLabel(el)+'（設定中）';draw();});
   const sh=$('#elShare');if(sh)sh.onchange=()=>{el.share=sh.checked;};
+  const im=$('#invMir');if(im)im.onchange=()=>{el.mir=im.checked?1:0;box.querySelector('h4').textContent=elLabel(el);draw();};
+  const ia=$('#invAdd');if(ia)ia.onclick=()=>{setPlacing({kind:'invadd'});};
+  const ip=$('#invPop');if(ip)ip.onclick=()=>{if(el.rects.length>1){el.rects=el.rects.slice(0,-1);renderEdit();draw();}};
+  const ic=$('#invCol');if(ic)ic.onclick=()=>{el.ic=ME.color;renderEdit();draw();};
   const ul=$('#elUnlock');if(ul)ul.onchange=()=>{const live=els.get(editId);if(!live)return;live.unlock=ul.checked;pushEl(editId,live);if(draft&&draft.id===editId)draft.el.unlock=ul.checked;if(ul.checked)openEdit(editId);else closeEdit();};
   const gs=$('#grpSel');if(gs)gs.onchange=()=>{el.grp=gs.value;const lat=el.cat==='wall'&&GROUPS[el.grp].lat;if(lat){el.g=REPLAT[lat].g;el.B=Math.round(el.A*REPLAT[lat].b);}renderEdit();renderEls();draw();};
   const ok=$('#elOk');if(ok)ok.onclick=()=>{const id=editId,nw=isNew;el.t=el.t||Date.now();if(el.mv===UID)delete el.mv;els.set(id,{...el,_imgs:null});pushEl(id,el);if(nw){useSet.add(id);saveUse();}toast(nw?'仕掛けを置きました':'設定しました');closeEdit();};
