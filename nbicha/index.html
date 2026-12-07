@@ -228,6 +228,15 @@ body.bare .viewbar .opt{display:none}
     <label class="chk"><input type="checkbox" id="coset">像ごとに色分けする</label>
   </div>
 </div>
+<div class="float" id="lyP">
+  <div class="ph" data-fold="lyP">レイヤー<svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
+  <div class="pb">
+    <ul class="ellist" id="lyList"></ul>
+    <div class="seg"><button class="btn mini" type="button" id="lyAdd">＋新しいレイヤー</button></div>
+    <div class="edit" id="lyEdit" hidden></div>
+    <p class="note" style="margin:0">描く・消す・選ぶは、選んでいるレイヤーだけに効きます。表示と薄さは自分の画面だけの設定です。</p>
+  </div>
+</div>
 <div class="float closed" id="paperP">
   <div class="ph" data-fold="paperP">紙の大きさ<span id="paperSize" style="margin-left:6px"></span><svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
   <div class="pb">
@@ -293,7 +302,7 @@ const DEFAULT_PAPER={x0:0,y0:0,x1:3000,y1:2000};
                      /reqs      {elId_uid:{el,from,t}}   動かしたいという依頼
                      /frames    {key:{u,x0,y0,x1,y1,t,snap:{elId:仕掛けの写し},ox,oy}}   固定枠 */
 function makeNet(room){
-  const h={stroke(){},remove(){},el(){},elRemove(){},col(){},meta(){},members(){},cursor(){},conn(){}};const COLS=['reqs','frames'];h.chat=()=>{};h.vote=()=>{};
+  const h={stroke(){},remove(){},el(){},elRemove(){},col(){},meta(){},members(){},cursor(){},conn(){}};const COLS=['reqs','frames','layers'];h.chat=()=>{};h.vote=()=>{};
   if(FIREBASE_CONFIG&&window.firebase){
     firebase.initializeApp(FIREBASE_CONFIG);const db=firebase.database(),R=db.ref('rooms/'+ROOT.replace(/\/$/,'')+'_'+room),TS=firebase.database.ServerValue.TIMESTAMP;
     const S=R.child('strokes'),C=R.child('cursors');
@@ -508,7 +517,7 @@ function frameOf(s){if(!frames.size||!s.els||!s.els.length)return null;
 function snapEl(f,id){f._se=f._se||{};if(!f._se[id])f._se[id]={...f.snap[id],_id:id};return f._se[id];}
 const elFor=(f,id)=>f&&f.snap&&f.snap[id]?snapEl(f,id):getEl(id);
 const COSET=['#14151B','#2B5AC8','#DE5F19','#2E9A57','#8A3FB8','#C9A227','#D6336C','#0A8F9A','#6B4F2A','#3A0CA3','#E07A00','#5E548E'];
-const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.els&&s.els.length)v.els=s.els;if(s.f)v.f=1;return v;};
+const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.els&&s.els.length)v.els=s.els;if(s.f)v.f=1;if(s.ly&&s.ly!=='base')v.ly=s.ly;return v;};
 
 /* ===== 方眼の大きさ・方眼に合わせる（自分の画面だけの設定） ===== */
 let GS=+ls.get('nb-gs','50')||50,snap=ls.get('nb-snap','0')==='1';
@@ -606,14 +615,16 @@ function render(){
   // 見本の字（自分だけ）
   for(const t of samples){ctx.save();ctx.fillStyle=t.id===selSample?'rgba(43,90,200,.22)':'rgba(20,21,27,.13)';ctx.font=`900 ${t.size}px ${t.font==='serif'?'"Noto Serif JP",serif':'"Noto Sans JP",sans-serif'}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.txt,t.x,t.y);
     if(t.id===selSample&&tool==='text'){const w=ctx.measureText(t.txt).width;ctx.strokeStyle='rgba(43,90,200,.8)';ctx.lineWidth=1.5*px;ctx.setLineDash([6*px,4*px]);ctx.strokeRect(t.x-w/2,t.y-t.size/2,w,t.size);}ctx.restore();}
-  const list=[...strokes.values()].sort((p,q)=>(p.t||0)-(q.t||0));
-  for(const s of list){const bb=s.bb,f=frameOf(s);ctx.lineWidth=s.w;if(f){ctx.save();ctx.translate(f.ox||0,f.oy||0);}
+  const ord=layerOrder(),rank=new Map(ord.map((l,i)=>[l.id,i]));
+  const list=[...strokes.values()].filter(s=>!lyView(s.ly||'base').hidden).sort((p,q)=>((rank.get(p.ly||'base')??0)-(rank.get(q.ly||'base')??0))||((p.t||0)-(q.t||0)));
+  for(const s of list){const bb=s.bb,f=frameOf(s);ctx.lineWidth=s.w;ctx.globalAlpha=lyView(s.ly||'base').alpha;if(f){ctx.save();ctx.translate(f.ox||0,f.oy||0);}
     if(f||!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;paint(s);}
     if(s.els)for(const id of s.els){const el=elFor(f,id);if(!el)continue;
       if(el.kind==='til'){ctx.save();ctx.beginPath();ctx.rect(el.fx0,el.fy0,el.fx1-el.fx0,el.fy1-el.fy0);ctx.clip();}
       for(const{m,k}of imagesFor(el,s)){ctx.save();ctx.transform(...m);ctx.strokeStyle=co?COSET[k%COSET.length]:s.c;paint(s);ctx.restore();}
       if(el.kind==='til')ctx.restore();}
     if(f)ctx.restore();}
+  ctx.globalAlpha=1;
   ctx.restore();
   // 固定枠
   if(V_sym||tool==='axis')for(const f of frames.values())drawFrame(f,px);
@@ -654,7 +665,7 @@ function densify(pts,step){if(pts.length<2)return pts.map(q=>q.slice());const ou
 let erasing=null; // {orig:Map(key->v), made:Set(key)}
 function eraseSeg(a,b){const r=eraR(),x0=Math.min(a[0],b[0])-r,x1=Math.max(a[0],b[0])+r,y0=Math.min(a[1],b[1])-r,y1=Math.max(a[1],b[1])+r;let changed=false;
   const M=erasing.L.map,all=M===strokes&&isHost()&&$('#hostEra').checked;
-  for(const[k,s]of[...M]){if(s.u!==UID&&!all)continue;const bb=s.bb;if(!(s.els&&s.els.length)&&(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1))continue;
+  for(const[k,s]of[...M]){if(s.u!==UID&&!all)continue;if(M===strokes&&(s.ly||'base')!==curLy)continue;const bb=s.bb;if(!(s.els&&s.els.length)&&(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1))continue;
     const f=frameOf(s),ox=f?f.ox||0:0,oy=f?f.oy||0:0,a2=[a[0]-ox,a[1]-oy],b2=[b[0]-ox,b[1]-oy];
     const rr=(r+s.w*.35)**2,pts=densify(s.p,Math.max(2,s.w*.35)),segs=[[a2,b2]];
     if(s.els)for(const id of s.els){const el=f?elFor(f,id):els.get(id);if(el)for(const{m}of imagesFor(el,s)){const mi=inv(m);segs.push([ap(mi,a2[0],a2[1]),ap(mi,b2[0],b2[1])]);}}
@@ -707,7 +718,8 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
     addSample(p);return;}
   if(tool==='sel'){if(selKeys.size){const bb=selBB();if(bb&&p[0]>=bb[0]-12/V.s&&p[0]<=bb[2]+12/V.s&&p[1]>=bb[1]-12/V.s&&p[1]<=bb[3]+12/V.s){selBegin();cur={kind:'selmove',id:e.pointerId,w0:p};return;}}
     clearSel();selRect={a:p,b:p};cur={kind:'selrect',id:e.pointerId};draw();return;}
-  const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:ME.color,w:+$('#size').value,t:Date.now(),els:use.length?use:undefined};
+  if(layer==='ink'&&lyView(curLy).hidden&&tool!=='sel'){toast('このレイヤーは隠しています。表示してから描いてください');return;}
+  const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:ME.color,w:+$('#size').value,ly:layer==='ink'&&curLy!=='base'?curLy:undefined,t:Date.now(),els:use.length?use:undefined};
   if(tool==='dot'){cur={kind:'dot',id:e.pointerId,L:Lr,base,cells:new Set(),keys:[],last:p};paintCell(p);draw();return;}
   const k=Lr.key();
   if(tool==='shape'){const a0=snapP(p),s=prep({...base,p:[a0,a0]});Lr.map.set(k,s);cur={kind:'shape',k,id:e.pointerId,s,a:a0,L:Lr,touch:e.pointerType==='touch'};draw();return;}
@@ -767,12 +779,13 @@ function enterRoom(code){
   net.h.remove=k=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;strokes.delete(k);draw();};
   net.h.el=(k,v)=>{setTimeout(renderReqs,0);if(v&&v.grp)v.grp=({p1a1:'p1g1',pma2:'pmg2'})[v.grp]||v.grp;if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
   net.h.chat=(k,v)=>addChat(k,v);net.h.vote=v=>onVote(v);
-  net.h.col=(c,k,v)=>{const M=c==='reqs'?reqs:frames;const before=M.get(k);if(v)M.set(k,{...v,_id:k});else M.delete(k);
+  net.h.col=(c,k,v)=>{const M=c==='reqs'?reqs:c==='layers'?layers:frames;const before=M.get(k);if(v)M.set(k,{...v,_id:k});else M.delete(k);
     if(c==='reqs'){if(!v&&before&&before.from===UID){const el=els.get(before.el);setTimeout(()=>{const e2=els.get(before.el);if(e2&&e2.mv===UID)toast('動かすのを許可されました。軸モードで動かせます');else if(e2)toast('動かす依頼は通りませんでした');},300);}renderReqs();if(editId)renderEdit();}
+    else if(c==='layers'){renderLayers();draw();}
     else{frameCache=null;renderEls();draw();}};
   net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k&&!(draft&&draft.isNew)){editId=null;draft=null;}renderEls();draw();};
-  useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;loadSketch();loadSamples();
-  net.h.meta=m=>{meta=m||{};paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();renderPaperP();draw();};
+  useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;loadSketch();loadSamples();curLy=ls.get('nb-ly-'+code,'base');try{lyViews=JSON.parse(ls.get('nb-lyv-'+code,'{}'))||{};}catch(_){lyViews={};}
+  net.h.meta=m=>{meta=m||{};paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();renderPaperP();renderLayers();draw();};
   net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();renderVote();checkVote();draw();};
   net.h.cursor=(u,p)=>{if(!p)cursors.delete(u);else cursors.set(u,{...p,seen:Date.now()});draw();};
   net.h.conn=on=>{const d=$('#connDot');d.classList.toggle('off',!on);d.title=net.online?(on?'つながっています':'接続が切れています'):'試し描き（この端末のタブ同士だけ）';if(net.online&&!on)toast('接続が切れました。つながり直すのを待っています…');};
@@ -795,6 +808,42 @@ function unfixFrame(id){const f=frames.get(id);if(!f)return;
   // 枠を動かしていたら、中の線もその位置に置き直す
   if(f.ox||f.oy)for(const[k,s]of strokes)if(frameOf(s)===f){const v={...s,p:s.p.map(q=>[q[0]+f.ox,q[1]+f.oy])};strokes.set(k,prep(v));net.put(k,wire(v));}
   net.delC('frames',id);toast('固定を解きました');}
+
+/* ===== レイヤー（部屋で共有。表示と薄さは自分だけ） ===== */
+const layers=new Map();let curLy='base',lyEditId=null,lyDelArm=null;
+let lyViews={};
+const lyView=id=>lyViews[id]||{hidden:false,alpha:1};
+const saveLyViews=()=>ls.set('nb-lyv-'+roomCode,JSON.stringify(lyViews));
+function layerOrder(){const all=[{id:'base',name:(meta.baseName||'レイヤー1'),order:meta.baseOrder||0,u:meta.owner},...[...layers.values()].map(l=>({id:l._id,name:l.name,order:l.order,u:l.u}))];return all.sort((a,b)=>a.order-b.order);}
+function renderLayers(){const ord=layerOrder().reverse();if(!ord.some(l=>l.id===curLy))curLy='base';
+  $('#lyList').innerHTML=ord.map((l,i)=>{const v=lyView(l.id);return`<li data-ly="${l.id}" class="${l.id===curLy?'sel':''}">
+    <button class="btn mini" type="button" data-eye title="表示の切り替え（自分だけ）" aria-pressed="${!v.hidden}" style="min-width:34px">${v.hidden?'隠':'見'}</button>
+    <span class="nm" data-pick style="cursor:pointer">${esc(l.name)}</span>
+    <button class="btn mini" type="button" data-up title="上へ" ${i===0?'disabled':''}>↑</button><button class="btn mini" type="button" data-down title="下へ" ${i===ord.length-1?'disabled':''}>↓</button>
+    <button class="btn mini" type="button" data-lyedit title="設定">…</button></li>`;}).join('');
+  renderLyEdit();}
+$('#lyList').onclick=e=>{const li=e.target.closest('[data-ly]');if(!li)return;const id=li.dataset.ly;
+  if(e.target.closest('[data-eye]')){const v={...lyView(id)};v.hidden=!v.hidden;lyViews[id]=v;saveLyViews();if(v.hidden&&id===curLy)toast('隠しているレイヤーには描けません');renderLayers();draw();return;}
+  if(e.target.closest('[data-up]')||e.target.closest('[data-down]')){const ord=layerOrder(),i=ord.findIndex(l=>l.id===id),j=i+(e.target.closest('[data-up]')?1:-1);if(j<0||j>=ord.length)return;
+    const a=ord[i],b=ord[j];setLyOrder(a.id,b.order);setLyOrder(b.id,a.order===b.order?a.order+1:a.order);return;}
+  if(e.target.closest('[data-lyedit]')){lyEditId=lyEditId===id?null:id;lyDelArm=null;renderLyEdit();return;}
+  curLy=id;ls.set('nb-ly-'+roomCode,curLy);clearSel();renderLayers();};
+function setLyOrder(id,o){if(id==='base')net.setMeta('baseOrder',o);else{const l=layers.get(id);if(l)net.putC('layers',id,{name:l.name,order:o,u:l.u,t:l.t});}}
+$('#lyAdd').onclick=()=>{const ord=layerOrder(),id=net.keyC('layers'),o=(ord.length?ord[ord.length-1].order:0)+1;
+  net.putC('layers',id,{name:`レイヤー${ord.length+1}`,order:o,u:UID,t:Date.now()});curLy=id;ls.set('nb-ly-'+roomCode,curLy);};
+function renderLyEdit(){const box=$('#lyEdit'),l=lyEditId&&layerOrder().find(x=>x.id===lyEditId);if(!l){box.hidden=true;box.innerHTML='';return;}box.hidden=false;
+  const v=lyView(l.id),canName=l.u===UID||isHost(),canDel=l.id!=='base'&&(l.u===UID||isHost());
+  const cnt=[...strokes.values()].filter(s=>(s.ly||'base')===l.id).length,others=[...strokes.values()].some(s=>(s.ly||'base')===l.id&&s.u!==UID);
+  box.innerHTML=`<h4>${esc(l.name)}</h4>${canName?`<div class="f"><input type="text" id="lyName" maxlength="16" value="${esc(l.name)}" style="min-height:30px;padding:3px 8px"></div>`:''}
+    <div class="f"><span style="min-width:4.5em">薄さ</span><input type="range" id="lyAlpha" min="10" max="100" value="${Math.round(v.alpha*100)}"></div>
+    <p class="note" style="margin:0">線 ${cnt} 本</p>
+    <div class="seg">${canDel?`<button class="btn mini" type="button" id="lyDel">${lyDelArm===l.id?'もう一度押すと消えます':'このレイヤーを消す'}</button>`:''}<button class="btn mini" type="button" id="lyClose">閉じる</button></div>`;
+  const nm=$('#lyName');if(nm)nm.onchange=()=>{const t=nm.value.trim()||l.name;if(l.id==='base')net.setMeta('baseName',t);else{const x=layers.get(l.id);net.putC('layers',l.id,{name:t,order:x.order,u:x.u,t:x.t});}};
+  $('#lyAlpha').oninput=e=>{lyViews[l.id]={...lyView(l.id),alpha:+e.target.value/100};saveLyViews();draw();};
+  $('#lyClose').onclick=()=>{lyEditId=null;renderLyEdit();};
+  const d=$('#lyDel');if(d)d.onclick=()=>{if(others&&!isHost()){toast('ほかの人の線があるので、消せるのは部屋の主だけです');return;}
+    if(lyDelArm!==l.id){lyDelArm=l.id;renderLyEdit();setTimeout(()=>{if(lyDelArm===l.id){lyDelArm=null;renderLyEdit();}},4000);return;}
+    for(const[k,s]of[...strokes])if((s.ly||'base')===l.id){strokes.delete(k);net.del(k);}net.delC('layers',l.id);lyEditId=null;lyDelArm=null;if(curLy===l.id)curLy='base';draw();};}
 
 /* ===== 図形・ドット ===== */
 let shape='line';
@@ -833,7 +882,7 @@ let selRect=null,selKeys=new Set(),selBase=null;
 function clearSel(){if(!selKeys.size&&!selRect)return;selKeys=new Set();selRect=null;selBase=null;$('#selBar').hidden=true;draw();}
 function selBB(){const M=LY().map;let b=null;for(const k of selKeys){const s=M.get(k);if(!s)continue;b=b?[Math.min(b[0],s.bb[0]),Math.min(b[1],s.bb[1]),Math.max(b[2],s.bb[2]),Math.max(b[3],s.bb[3])]:s.bb.slice();}return b;}
 function selectIn(r){const M=LY().map;selKeys=new Set();
-  for(const[k,s]of M){if(s.u!==UID)continue;if(M===strokes&&frameOf(s))continue;const c=[(s.bb[0]+s.bb[2])/2,(s.bb[1]+s.bb[3])/2];if(c[0]>=r.x0&&c[0]<=r.x1&&c[1]>=r.y0&&c[1]<=r.y1)selKeys.add(k);}
+  for(const[k,s]of M){if(s.u!==UID)continue;if(M===strokes&&(frameOf(s)||(s.ly||'base')!==curLy))continue;const c=[(s.bb[0]+s.bb[2])/2,(s.bb[1]+s.bb[3])/2];if(c[0]>=r.x0&&c[0]<=r.x1&&c[1]>=r.y0&&c[1]<=r.y1)selKeys.add(k);}
   $('#selBar').hidden=!selKeys.size;$('#selCount').textContent=`${selKeys.size} 本を選択`;if(!selKeys.size&&(r.x1-r.x0)*(r.y1-r.y0)>0)toast('囲んだ範囲に、自分の線がありません');draw();}
 function selBegin(){const M=LY().map;selBase=new Map([...selKeys].map(k=>[k,{...M.get(k),p:M.get(k).p.map(q=>q.slice())}]));}
 function selApply(m){const M=LY().map;for(const[k,v]of selBase){const s2=prep({...v,p:v.p.map(q=>{const r=ap(m,q[0],q[1]);return[Math.round(r[0]),Math.round(r[1])];})});M.set(k,s2);}draw();}
