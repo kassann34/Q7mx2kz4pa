@@ -56,15 +56,23 @@ input[type=text]{font:inherit;border:1px solid var(--line);background:var(--surf
 .topbar .code{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;margin:0 4px}
 .dot.off{background:var(--warn)}
-.tools{top:calc(68px + var(--safe-t));left:calc(10px + var(--safe-l));width:min(256px,calc(100vw - 20px));display:flex;flex-direction:column}
+.tools{top:calc(68px + var(--safe-t));left:calc(10px + var(--safe-l));width:min(284px,calc(100vw - 20px));display:flex;flex-direction:column;max-height:calc(100vh - 80px - var(--safe-t) - var(--safe-b));overflow:auto}
 .ph{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;cursor:pointer;font-size:12px;font-family:var(--f-mono);letter-spacing:.06em;color:var(--muted)}
 .ph .chev{margin-left:auto;transition:transform .15s}
 .float.closed .chev{transform:rotate(-90deg)}
 .float.closed .pb{display:none}
 .pb{padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
-.colors{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.colors .sw{width:100%;height:auto;aspect-ratio:1;border-width:1.5px}
+.colors{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.mixer{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.mixrow{display:flex;align-items:center;gap:8px;font-size:12px}.mixrow span{min-width:4.2em;color:var(--muted)}.mixrow input{flex:1;min-width:0}
+.mixrow input[type=range]{-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;background:#ccc;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.mixrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.3);cursor:pointer}
+.mixrow input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:1.5px solid rgba(0,0,0,.45)}
+#mA{background-image:linear-gradient(90deg,transparent,#555),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%)!important;background-size:100% 100%,8px 8px,8px 8px!important;background-position:0 0,0 0,4px 4px!important}
+.mixprev{width:30px;height:30px;border-radius:8px;flex:none;box-shadow:0 0 0 1px var(--line);background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%);background-size:8px 8px;background-position:0 0,4px 4px;position:relative;overflow:hidden}
+.mixprev i{position:absolute;inset:0}
+.colors .sw{width:100%;height:auto;aspect-ratio:1;border-width:1px;border-radius:5px}
 #recent .sw{width:24px;height:24px}
 .pick{position:relative;width:28px;height:28px;border-radius:50%;border:1.5px dashed var(--muted);display:grid;place-items:center;cursor:pointer;overflow:hidden;flex:none}
 .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
@@ -168,7 +176,14 @@ body.bare .viewbar .opt{display:none}
     <label class="chk" id="skCopyRow" hidden><input type="checkbox" id="skCopy">下書きも仕掛けで複製する</label>
     <label class="rng" title="太さ">太さ<input type="range" id="size" min="2" max="80" value="14"><span id="sizeV" style="font-family:var(--f-mono);font-size:12px;min-width:2ch">14</span></label>
     <div class="colors" id="colors"></div>
-    <div class="row" style="gap:6px"><label class="pick" title="好きな色を選ぶ"><input type="color" id="colorPick" aria-label="好きな色を選ぶ"><span>＋</span></label><div class="seg" id="recent" style="gap:4px"></div></div>
+    <div class="row" style="gap:6px"><button class="pick" type="button" id="mixBtn" title="色を細かく作る" aria-label="色を細かく作る" aria-expanded="false"><span>＋</span></button><div class="seg" id="recent" style="gap:4px"></div></div>
+    <div class="mixer" id="mixer" hidden>
+      <div class="mixrow"><span>色相</span><input type="range" id="mH" min="0" max="359" step="1" class="hue"></div>
+      <div class="mixrow"><span>鮮やかさ</span><input type="range" id="mS" min="0" max="100" step="1"></div>
+      <div class="mixrow"><span>明るさ</span><input type="range" id="mL" min="0" max="100" step="1"></div>
+      <div class="mixrow"><span>不透明度</span><input type="range" id="mA" min="5" max="100" step="1"></div>
+      <div class="row" style="gap:8px"><span class="mixprev" id="mPrev"></span><input type="text" id="mHex" maxlength="9" spellcheck="false" style="min-height:30px;padding:3px 8px;font-family:var(--f-mono);font-size:13px;flex:1;min-width:0"><button class="btn mini primary" type="button" id="mKeep">覚えておく</button></div>
+    </div>
     <label class="chk"><input type="checkbox" id="grid">方眼</label>
     <div class="seg" id="gsSeg"><span class="note" style="align-self:center">方眼の大きさ</span><button class="btn mini" type="button" data-gs="10">10</button><button class="btn mini" type="button" data-gs="25">25</button><button class="btn mini" type="button" data-gs="50">50</button><button class="btn mini" type="button" data-gs="100">100</button></div>
     <label class="chk"><input type="checkbox" id="snap">方眼に合わせて描く（ペン・図形）</label>
@@ -943,17 +958,30 @@ const setTool=t=>{if(t!=='sel')clearSel();tool=t;for(const[id,k]of[['#tSel','sel
 $('#tAxis').onclick=()=>setTool('axis');$('#tSel').onclick=()=>setTool('sel');$('#tShape').onclick=()=>setTool('shape');$('#tDot').onclick=()=>{setTool('dot');if(!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');draw();}};$('#tText').onclick=()=>setTool('text');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
 $('#undoBtn').onclick=undo;
 $('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
-// 8つの色相 × 濃・中・淡 の24色と、自分で選んだ色（最近の8色）
-const PRESET=['#14151B','#B3261E','#C2570C','#A87900','#2E7D32','#00796B','#1F5FBF','#6A3FB8',
-  '#5B6072','#E5484D','#F07A2B','#E0B000','#43A047','#13A89E','#3D86E8','#8E5CD9',
-  '#B8BCC8','#F4A3A6','#F8BE8F','#F2DA7A','#A5D6A7','#8EDDD5','#A9C8F5','#CDB6F0'];
+// 12の色相 × 4段階（濃・中・淡・ごく淡）＋ 灰色12段階
+const hsl2hex=(h,s2,l)=>{s2/=100;l/=100;const k=n=>(n+h/30)%12,a=s2*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');};
+const PRESET=[];for(const[sat,lit]of[[75,30],[80,48],[85,68],[80,86]])for(let h=0;h<360;h+=30)PRESET.push(hsl2hex(h,sat,lit));
+for(let i=0;i<12;i++){const v=Math.round(20+i*(232/11));PRESET.push('#'+[v,v,v].map(x=>x.toString(16).padStart(2,'0')).join(''));}
+PRESET[48]='#14151B';
 let recent=[];try{recent=JSON.parse(ls.get('nb-recent','[]'))||[];}catch(_){recent=[];}
-function setColor(c){ME.color=c;ls.set('nb-color',c);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));$('#colorPick').value=/^#[0-9a-f]{6}$/i.test(c)?c:'#000000';if(tool!=='pen'&&tool!=='shape'&&tool!=='dot')setTool('pen');net&&net.setMe();}
+function setColor(c){ME.color=c;ls.set('nb-color',c);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));if(!$('#mixer').hidden)loadMixer(c);if(tool!=='pen'&&tool!=='shape'&&tool!=='dot')setTool('pen');clearTimeout(setColor.t);setColor.t=setTimeout(()=>net&&net.setMe(),300);}
 function renderRecent(){$('#recent').innerHTML=recent.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');}
 $('#colors').innerHTML=PRESET.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');renderRecent();
 $('#recent').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
-$('#colorPick').oninput=e=>setColor(e.target.value);
-$('#colorPick').onchange=e=>{const c=e.target.value;recent=[c,...recent.filter(x=>x!==c)].slice(0,8);ls.set('nb-recent',JSON.stringify(recent));renderRecent();setColor(c);};
+// 色づくり：色相・鮮やかさ・明るさ・不透明度
+function hex2hsla(c){const m=/^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c||'');if(!m)return[0,0,0,100];const n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s2=0;
+  if(mx!==mn){const d=mx-mn;s2=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return[Math.round(h),Math.round(s2*100),Math.round(l*100),m[2]?Math.round(parseInt(m[2],16)/2.55):100];}
+function loadMixer(c){const[h,s2,l,a]=hex2hsla(c);$('#mH').value=h;$('#mS').value=s2;$('#mL').value=l;$('#mA').value=a;paintMixer(false);}
+function mixColor(){const c=hsl2hex(+$('#mH').value,+$('#mS').value,+$('#mL').value),a=+$('#mA').value;return a>=100?c:c+Math.round(a*2.55).toString(16).padStart(2,'0');}
+function paintMixer(apply){const h=+$('#mH').value,s2=+$('#mS').value,l=+$('#mL').value,c=mixColor();
+  $('#mH').style.background=`linear-gradient(90deg,${[0,60,120,180,240,300,360].map(x=>hsl2hex(x%360,85,50)).join(',')})`;
+  $('#mS').style.background=`linear-gradient(90deg,${hsl2hex(h,0,l)},${hsl2hex(h,100,l)})`;
+  $('#mL').style.background=`linear-gradient(90deg,#000,${hsl2hex(h,s2,50)},#fff)`;
+  $('#mPrev').innerHTML=`<i style="background:${c}"></i>`;if(document.activeElement!==$('#mHex'))$('#mHex').value=c;if(apply)setColor(c);}
+for(const id of['#mH','#mS','#mL','#mA'])$(id).oninput=()=>paintMixer(true);
+$('#mHex').onchange=()=>{const v=$('#mHex').value.trim();if(/^#?[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)){const c=v[0]==='#'?v:'#'+v;setColor(c.toLowerCase());loadMixer(c);}else toast('#rrggbb の形で入れてください');};
+$('#mixBtn').onclick=()=>{const m=$('#mixer');m.hidden=!m.hidden;$('#mixBtn').setAttribute('aria-expanded',!m.hidden);if(!m.hidden)loadMixer(ME.color);};
+$('#mKeep').onclick=()=>{const c=ME.color;recent=[c,...recent.filter(x=>x!==c)].slice(0,10);ls.set('nb-recent',JSON.stringify(recent));renderRecent();toast('この色を覚えました');};
 $('#colors').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
 document.querySelectorAll('[data-gs]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.gs===GS);b.onclick=()=>{GS=+b.dataset.gs;ls.set('nb-gs',GS);document.querySelectorAll('[data-gs]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();};});
 $('#snap').checked=snap;$('#snap').onchange=e=>{snap=e.target.checked;ls.set('nb-snap',snap?'1':'0');if(snap&&!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');}draw();};
