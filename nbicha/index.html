@@ -91,6 +91,9 @@ label.rng input{flex:1;min-width:0}
 .zoom{font-family:var(--f-mono);font-size:12px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
 body.bare .float:not(.viewbar),body.bare .rcol{display:none}
 body.bare .viewbar .opt{display:none}
+.chatlog{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;-webkit-user-select:text;user-select:text}
+.chatlog .m b{font-weight:700;margin-right:6px}
+.chatlog .sys{color:var(--muted);font-size:12px}
 .reqs{position:fixed;z-index:15;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 24px))}
 .reqs .card{background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(20,21,27,.18);display:flex;flex-direction:column;gap:8px;font-size:13.5px}
 .toast{position:fixed;left:50%;bottom:calc(70px + var(--safe-b));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;max-width:90vw}
@@ -185,6 +188,22 @@ body.bare .viewbar .opt{display:none}
     <label class="chk"><input type="checkbox" id="coset">像ごとに色分けする</label>
   </div>
 </div>
+<div class="float closed" id="paperP">
+  <div class="ph" data-fold="paperP">紙の大きさ<span id="paperSize" style="margin-left:6px"></span><svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
+  <div class="pb">
+    <div class="seg" id="dirSeg"><button class="btn mini" type="button" data-dir="u" aria-pressed="false">上</button><button class="btn mini" type="button" data-dir="d" aria-pressed="false">下</button><button class="btn mini" type="button" data-dir="l" aria-pressed="false">左</button><button class="btn mini" type="button" data-dir="r" aria-pressed="true">右</button></div>
+    <div class="seg" id="amtSeg"><button class="btn mini" type="button" data-amt="500" aria-pressed="false">500</button><button class="btn mini" type="button" data-amt="1000" aria-pressed="true">1000</button><button class="btn mini" type="button" data-amt="2000" aria-pressed="false">2000</button></div>
+    <div class="seg"><button class="btn mini primary" type="button" id="growBtn">広げる提案をする</button><button class="btn mini" type="button" id="shrinkBtn" hidden>縮める（部屋の主）</button></div>
+    <p class="note">広げる提案は、オンラインの人の多数決で決まります（30秒、同数は成立）。</p>
+  </div>
+</div>
+<div class="float" id="chatP">
+  <div class="ph" data-fold="chatP">チャット<span class="badge" id="unread" hidden style="margin-left:6px"></span><svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
+  <div class="pb">
+    <div class="chatlog" id="chatLog"></div>
+    <form class="row" id="chatForm" style="flex-wrap:nowrap"><input type="text" id="chatIn" maxlength="200" placeholder="メッセージ" autocomplete="off" style="min-height:34px;padding:5px 9px"><button class="btn mini primary" type="submit" style="white-space:nowrap;flex:none">送る</button></form>
+  </div>
+</div>
 </div>
 
 <div class="float viewbar" id="viewbar" hidden>
@@ -194,7 +213,7 @@ body.bare .viewbar .opt{display:none}
   <button class="btn ib opt" id="zIn" type="button" aria-label="拡大">＋</button>
   <button class="btn ib" id="bareBtn" aria-pressed="false" type="button" title="道具をすべて隠す（Tab）" aria-label="道具をすべて隠す"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 7h14M7 7v10"/></svg></button>
 </div>
-<div class="reqs" id="reqCards"></div>
+<div class="reqs"><div id="voteCard" style="display:contents"></div><div id="reqCards" style="display:contents"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -229,11 +248,13 @@ const DEFAULT_PAPER={x0:0,y0:0,x1:3000,y1:2000};
                      /reqs      {elId_uid:{el,from,t}}   動かしたいという依頼
                      /frames    {key:{u,x0,y0,x1,y1,t,snap:{elId:仕掛けの写し},ox,oy}}   固定枠 */
 function makeNet(room){
-  const h={stroke(){},remove(){},el(){},elRemove(){},col(){},meta(){},members(){},cursor(){},conn(){}};const COLS=['reqs','frames'];
+  const h={stroke(){},remove(){},el(){},elRemove(){},col(){},meta(){},members(){},cursor(){},conn(){}};const COLS=['reqs','frames'];h.chat=()=>{};h.vote=()=>{};
   if(FIREBASE_CONFIG&&window.firebase){
     firebase.initializeApp(FIREBASE_CONFIG);const db=firebase.database(),R=db.ref('rooms/'+ROOT.replace(/\/$/,'')+'_'+room),TS=firebase.database.ServerValue.TIMESTAMP;
     const S=R.child('strokes'),C=R.child('cursors');
     S.on('child_added',s=>h.stroke(s.key,s.val()));S.on('child_changed',s=>h.stroke(s.key,s.val()));S.on('child_removed',s=>h.remove(s.key));
+    R.child('chat').limitToLast(200).on('child_added',s=>h.chat(s.key,s.val()));
+    R.child('vote').on('value',s=>h.vote(s.val()));
     for(const c of COLS){const X=R.child(c);X.on('child_added',s=>h.col(c,s.key,s.val()));X.on('child_changed',s=>h.col(c,s.key,s.val()));X.on('child_removed',s=>h.col(c,s.key,null));}
     const E=R.child('elements');E.on('child_added',s=>h.el(s.key,s.val()));E.on('child_changed',s=>h.el(s.key,s.val()));E.on('child_removed',s=>h.elRemove(s.key));
     R.child('meta').on('value',s=>h.meta(s.val()||{}));
@@ -254,17 +275,23 @@ function makeNet(room){
       putC:(c,k,v)=>{R.child(c+'/'+k).set(v);touch();},
       delC:(c,k)=>{R.child(c+'/'+k).remove();touch();},
       setMeta:(k,v)=>R.child('meta/'+k).set(v),
+      say:v=>{R.child('chat').push({...v,t:TS});touch();},
+      setVote:v=>R.child('vote').set(v),
+      voteMark:(u,yes)=>R.child('vote/'+(yes?'yes/':'no/')+u).set(true).then(()=>R.child('vote/'+(yes?'no/':'yes/')+u).remove()),
+      // 決着は早い者勝ち：res をまだ誰も書いていなければ書く
+      settle:(id,res)=>R.child('vote').transaction(v=>{if(!v||v.id!==id||v.res)return;v.res=res;return v;}).then(r=>r.committed),
       delEl:k=>{E.child(k).remove();touch();},
       cursor:p=>p?myCur.set(p):myCur.remove(),
       setMe:()=>me.update({n:ME.name||'名無し',c:ME.color})};
   }
   // 試し描き：同じ端末のタブ同士（BroadcastChannel）
   const bc=('BroadcastChannel' in window)?new BroadcastChannel('nb-'+room):null,key='nb-local-'+room;
-  let st;try{st=JSON.parse(localStorage.getItem(key)||'{}');}catch(_){st={};}st.strokes=st.strokes||{};st.elements=st.elements||{};for(const c of COLS)st[c]=st[c]||{};st.meta=st.meta||{owner:UID,paper:DEFAULT_PAPER};
+  let st;try{st=JSON.parse(localStorage.getItem(key)||'{}');}catch(_){st={};}st.strokes=st.strokes||{};st.elements=st.elements||{};for(const c of COLS)st[c]=st[c]||{};st.chat=st.chat||{};st.meta=st.meta||{owner:UID,paper:DEFAULT_PAPER};
   const save=()=>ls.set(key,JSON.stringify(st)),mem={};mem[UID]={n:ME.name||'名無し',c:ME.color};
   const send=m=>bc&&bc.postMessage(m);
   if(bc)bc.onmessage=e=>{const m=e.data;
     if(m.t==='put'){st.strokes[m.k]=m.v;h.stroke(m.k,m.v);}else if(m.t==='del'){delete st.strokes[m.k];h.remove(m.k);}
+    else if(m.t==='chat'){st.chat[m.k]=m.v;h.chat(m.k,m.v);}else if(m.t==='vote'){st.vote=m.v;h.vote(m.v);}
     else if(m.t==='pc'){st[m.c][m.k]=m.v;h.col(m.c,m.k,m.v);}else if(m.t==='dc'){delete st[m.c][m.k];h.col(m.c,m.k,null);}else if(m.t==='meta'){st.meta[m.k]=m.v;h.meta(st.meta);}
     else if(m.t==='pe'){st.elements[m.k]=m.v;h.el(m.k,m.v);}else if(m.t==='de'){delete st.elements[m.k];h.elRemove(m.k);}
     else if(m.t==='hi'||m.t==='me'){mem[m.u]=m.m;h.members(mem);if(m.t==='hi')send({t:'me',u:UID,m:mem[UID]});}
@@ -272,7 +299,7 @@ function makeNet(room){
     else if(m.t==='cur')h.cursor(m.u,m.p);};
   addEventListener('pagehide',()=>send({t:'bye',u:UID}));
   save();
-  setTimeout(()=>{for(const k in st.elements)h.el(k,st.elements[k]);for(const c of COLS)for(const k in st[c])h.col(c,k,st[c][k]);for(const k in st.strokes)h.stroke(k,st.strokes[k]);h.meta(st.meta);h.members(mem);h.conn(true);send({t:'hi',u:UID,m:mem[UID]});},0);
+  setTimeout(()=>{for(const k in st.elements)h.el(k,st.elements[k]);for(const c of COLS)for(const k in st[c])h.col(c,k,st[c][k]);for(const k in st.chat)h.chat(k,st.chat[k]);h.vote(st.vote||null);for(const k in st.strokes)h.stroke(k,st.strokes[k]);h.meta(st.meta);h.members(mem);h.conn(true);send({t:'hi',u:UID,m:mem[UID]});},0);
   return{h,online:false,
     newKey:()=>Date.now().toString(36)+rid(5),
     put:(k,v)=>{st.strokes[k]=v;save();send({t:'put',k,v});},
@@ -283,6 +310,10 @@ function makeNet(room){
     putC:(c,k,v)=>{st[c][k]=v;save();send({t:'pc',c,k,v});h.col(c,k,v);},
     delC:(c,k)=>{delete st[c][k];save();send({t:'dc',c,k});h.col(c,k,null);},
     setMeta:(k,v)=>{st.meta[k]=v;save();send({t:'meta',k,v});h.meta(st.meta);},
+    say:v=>{const k=Date.now().toString(36)+rid(4),w={...v,t:Date.now()};st.chat[k]=w;save();send({t:'chat',k,v:w});h.chat(k,w);},
+    setVote:v=>{st.vote=v;save();send({t:'vote',v});h.vote(v);},
+    voteMark:(u,yes)=>{if(!st.vote)return Promise.resolve();const v=st.vote;v.yes=v.yes||{};v.no=v.no||{};delete v.yes[u];delete v.no[u];(yes?v.yes:v.no)[u]=true;save();send({t:'vote',v});h.vote(v);return Promise.resolve();},
+    settle:(id,res)=>{const v=st.vote;if(!v||v.id!==id||v.res)return Promise.resolve(false);v.res=res;save();send({t:'vote',v});h.vote(v);return Promise.resolve(true);},
     delEl:k=>{delete st.elements[k];save();send({t:'de',k});h.elRemove(k);},
     cursor:p=>send({t:'cur',u:UID,p}),
     setMe:()=>{mem[UID]={n:ME.name||'名無し',c:ME.color};send({t:'me',u:UID,m:mem[UID]});h.members(mem);}};
@@ -522,6 +553,10 @@ function render(){
   if(V_sym||tool==='axis')for(const f of frames.values())drawFrame(f,px);
   if(frameDrag)drawFrame({x0:Math.min(frameDrag.a[0],frameDrag.b[0]),y0:Math.min(frameDrag.a[1],frameDrag.b[1]),x1:Math.max(frameDrag.a[0],frameDrag.b[0]),y1:Math.max(frameDrag.a[1],frameDrag.b[1]),u:UID,_new:1},px);
   if(V_sym||draft){ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();if(V_sym)for(const el of els.values())if(!(draft&&draft.id===el._id))drawSym(el,px);if(draft)drawSym(draft.el,px,true);ctx.restore();}
+  // 広げる提案の範囲
+  const pv=vote&&!vote.res?grown(paper,vote.dir,vote.amt):(!$('#paperP').classList.contains('closed')?grown(paper,dir,amt):null);
+  if(pv){ctx.save();ctx.fillStyle='rgba(43,90,200,.08)';ctx.strokeStyle='rgba(43,90,200,.7)';ctx.lineWidth=2*px;ctx.setLineDash([10*px,6*px]);
+    ctx.beginPath();ctx.rect(pv.x0,pv.y0,pv.x1-pv.x0,pv.y1-pv.y0);ctx.rect(paper.x0,paper.y1,paper.x1-paper.x0,paper.y0-paper.y1);ctx.fill('evenodd');ctx.strokeRect(pv.x0,pv.y0,pv.x1-pv.x0,pv.y1-pv.y0);ctx.restore();}
   // 消しゴムの輪
   if(eraHint){ctx.beginPath();ctx.arc(eraHint[0],eraHint[1],eraR(),0,Math.PI*2);ctx.lineWidth=1.5*px;ctx.strokeStyle='rgba(20,21,27,.5)';ctx.setLineDash([4*px,3*px]);ctx.stroke();ctx.setLineDash([]);}
   // ほかの人のペン先
@@ -644,13 +679,14 @@ function enterRoom(code){
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,p:dec(v.p)}));draw();};
   net.h.remove=k=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;strokes.delete(k);draw();};
   net.h.el=(k,v)=>{setTimeout(renderReqs,0);if(v&&v.grp)v.grp=({p1a1:'p1g1',pma2:'pmg2'})[v.grp]||v.grp;if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
+  net.h.chat=(k,v)=>addChat(k,v);net.h.vote=v=>onVote(v);
   net.h.col=(c,k,v)=>{const M=c==='reqs'?reqs:frames;const before=M.get(k);if(v)M.set(k,{...v,_id:k});else M.delete(k);
     if(c==='reqs'){if(!v&&before&&before.from===UID){const el=els.get(before.el);setTimeout(()=>{const e2=els.get(before.el);if(e2&&e2.mv===UID)toast('動かすのを許可されました。軸モードで動かせます');else if(e2)toast('動かす依頼は通りませんでした');},300);}renderReqs();if(editId)renderEdit();}
     else{frameCache=null;renderEls();draw();}};
   net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k&&!(draft&&draft.isNew)){editId=null;draft=null;}renderEls();draw();};
   useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;
-  net.h.meta=m=>{meta=m||{};const first=!meta._seen;paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();if(first){meta._seen=1;}draw();};
-  net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();draw();};
+  net.h.meta=m=>{meta=m||{};paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();renderPaperP();draw();};
+  net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();renderVote();checkVote();draw();};
   net.h.cursor=(u,p)=>{if(!p)cursors.delete(u);else cursors.set(u,{...p,seen:Date.now()});draw();};
   net.h.conn=on=>{const d=$('#connDot');d.classList.toggle('off',!on);d.title=net.online?(on?'つながっています':'接続が切れています'):'試し描き（この端末のタブ同士だけ）';if(net.online&&!on)toast('接続が切れました。つながり直すのを待っています…');};
   resize();fitView();
@@ -672,6 +708,39 @@ function unfixFrame(id){const f=frames.get(id);if(!f)return;
   // 枠を動かしていたら、中の線もその位置に置き直す
   if(f.ox||f.oy)for(const[k,s]of strokes)if(frameOf(s)===f){const v={...s,p:s.p.map(q=>[q[0]+f.ox,q[1]+f.oy])};strokes.set(k,prep(v));net.put(k,wire(v));}
   net.delC('frames',id);toast('固定を解きました');}
+
+/* ===== チャット ===== */
+const chatMsgs=[];let unread=0;
+function addChat(k,v){if(!v||chatMsgs.some(m=>m.k===k))return;chatMsgs.push({k,...v});chatMsgs.sort((a,b)=>(a.t||0)-(b.t||0));if(chatMsgs.length>200)chatMsgs.shift();
+  const log=$('#chatLog'),atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-8;
+  log.innerHTML=chatMsgs.map(m=>m.sys?`<div class="sys">${esc(m.txt)}</div>`:`<div class="m"><b style="color:${esc(m.c||'#555')}">${esc(m.n||'名無し')}</b>${esc(m.txt)}</div>`).join('');
+  if(atEnd||v.u===UID)log.scrollTop=log.scrollHeight;
+  if($('#chatP').classList.contains('closed')&&v.u!==UID&&Date.now()-(v.t||0)<60000){unread++;$('#unread').textContent=unread;$('#unread').hidden=false;}}
+$('#chatForm').onsubmit=e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;net.say({u:UID,n:ME.name||'名無し',c:ME.color,txt:t});$('#chatIn').value='';};
+const sysSay=txt=>net.say({u:UID,sys:1,txt});
+
+/* ===== 紙を広げる（多数決）・縮める（部屋の主） ===== */
+let vote=null,dir='r',amt=1000,voteTimer=null;
+const DIRW={u:'上',d:'下',l:'左',r:'右'};
+function grown(pp,d,a,sign=1){const q={...pp};a*=sign;if(d==='u')q.y0-=a;if(d==='d')q.y1+=a;if(d==='l')q.x0-=a;if(d==='r')q.x1+=a;return q;}
+function renderPaperP(){$('#paperSize').textContent=`${paper.x1-paper.x0}×${paper.y1-paper.y0}`;$('#shrinkBtn').hidden=!isHost();$('#growBtn').disabled=!!(vote&&!vote.res);}
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{dir=b.dataset.dir;document.querySelectorAll('[data-dir]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});
+document.querySelectorAll('[data-amt]').forEach(b=>b.onclick=()=>{amt=+b.dataset.amt;document.querySelectorAll('[data-amt]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});
+$('#growBtn').onclick=()=>{if(vote&&!vote.res){toast('ほかの提案の投票中です');return;}
+  const v={id:rid(8),from:UID,dir,amt,t:Date.now(),until:Date.now()+30000,yes:{[UID]:true}};net.setVote(v);
+  sysSay(`${ME.name||'名無し'} さんが、紙を${DIRW[dir]}に ${amt} 広げる提案をしました（30秒）`);};
+$('#shrinkBtn').onclick=()=>{if(!isHost())return;const q=grown(paper,dir,amt,-1);
+  if(q.x1-q.x0<500||q.y1-q.y0<500){toast('これ以上は縮められません（500 より小さくなります）');return;}
+  net.setMeta('paper',q);sysSay(`部屋の主が、紙を${DIRW[dir]}から ${amt} 縮めました`);};
+function onVote(v){vote=v;renderPaperP();renderVote();clearInterval(voteTimer);if(v&&!v.res){voteTimer=setInterval(()=>{renderVote();checkVote();},500);checkVote();}draw();}
+function tally(v){const on=Object.keys(members),yes=on.filter(u=>v.yes&&v.yes[u]).length,no=on.filter(u=>v.no&&v.no[u]).length;return{on:on.length,yes,no,voted:yes+no};}
+function checkVote(){const v=vote;if(!v||v.res)return;const t=tally(v),done=Date.now()>=v.until||t.voted>=t.on||t.on<=1;if(!done)return;
+  const res=t.yes>=t.no?'ok':'ng';
+  net.settle(v.id,res).then(won=>{if(!won)return;if(res==='ok'){net.setMeta('paper',grown(paper,v.dir,v.amt));sysSay(`賛成 ${t.yes}・反対 ${t.no} で、紙を${DIRW[v.dir]}に ${v.amt} 広げました`);}else sysSay(`賛成 ${t.yes}・反対 ${t.no} で、紙を広げる提案は見送りになりました`);});}
+function renderVote(){const box=$('#voteCard');const v=vote;if(!v||v.res||Date.now()>v.until+5000){box.innerHTML='';return;}
+  const m=members[v.from],t=tally(v),left=Math.max(0,Math.ceil((v.until-Date.now())/1000)),mine=v.yes&&v.yes[UID]?'yes':v.no&&v.no[UID]?'no':'';
+  box.innerHTML=`<div class="card"><span><b>${esc(v.from===UID?'あなた':(m?m.n:'参加者'))}</b>の提案：紙を<b>${DIRW[v.dir]}に ${v.amt}</b> 広げる（残り ${left} 秒）</span><span class="note">賛成 ${t.yes}・反対 ${t.no}（オンライン ${t.on} 人）</span><div class="seg"><button class="btn mini" type="button" data-v="1" aria-pressed="${mine==='yes'}">賛成</button><button class="btn mini" type="button" data-v="0" aria-pressed="${mine==='no'}">反対</button></div></div>`;}
+$('#voteCard').onclick=e=>{const b=e.target.closest('[data-v]');if(!b||!vote||vote.res)return;net.voteMark(UID,b.dataset.v==='1');};
 
 /* ===== 依頼のカード（持ち主の画面） ===== */
 function renderReqs(){const box=$('#reqCards');const mine=[...reqs.values()].filter(r=>{const el=els.get(r.el);return el&&el.u===UID;});
@@ -761,7 +830,7 @@ $('#bareBtn').onclick=()=>setBare(!document.body.classList.contains('bare'));
 // 板を畳む
 const folds=JSON.parse(ls.get('nb-folds','{}')||'{}');
 document.querySelectorAll('[data-fold]').forEach(h=>{const p=h.parentElement,k=h.dataset.fold;if(folds[k])p.classList.add('closed');
-  h.onclick=()=>{p.classList.toggle('closed');folds[k]=p.classList.contains('closed');ls.set('nb-folds',JSON.stringify(folds));};});
+  h.onclick=()=>{p.classList.toggle('closed');if(k==='chatP'&&!p.classList.contains('closed')){unread=0;$('#unread').hidden=true;}folds[k]=p.classList.contains('closed');ls.set('nb-folds',JSON.stringify(folds));};});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return;}
   if(e.key===' '){spaceDown=true;cv.style.cursor='grab';e.preventDefault();}
