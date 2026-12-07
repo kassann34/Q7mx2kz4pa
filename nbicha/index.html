@@ -69,18 +69,31 @@ label.chk{display:flex;align-items:center;gap:8px;font-size:13px}
 label.chk input{margin:0}
 label.rng{display:flex;align-items:center;gap:8px;font-size:13px}
 label.rng input{flex:1;min-width:0}
-.people{top:calc(10px + var(--safe-t));right:calc(10px + var(--safe-r));width:min(220px,calc(100vw - 20px))}
+.rcol{position:fixed;z-index:5;top:calc(10px + var(--safe-t));right:calc(10px + var(--safe-r));width:min(248px,calc(100vw - 20px));display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 80px - var(--safe-t) - var(--safe-b));overflow:auto}
+.rcol .float{position:static}
+.ellist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ellist li{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 4px;border-radius:8px}
+.ellist li.sel{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.ellist li i{width:10px;height:10px;border-radius:50%;flex:none}
+.ellist li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ellist li input{margin:0}
+.mini{min-height:28px;padding:2px 8px;font-size:12px;border-radius:7px}
+.edit{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.edit .f{display:flex;align-items:center;gap:8px;font-size:13px}
+.edit .f input[type=number]{width:76px;font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:4px 6px}
+.edit .f input[type=range]{flex:1;min-width:0}
+.edit h4{margin:0;font-size:13px}
 .members{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .members li{display:flex;align-items:center;gap:8px;font-size:13px}
 .members i{width:10px;height:10px;border-radius:50%;flex:none}
 .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 7px;color:var(--muted)}
 .viewbar{right:calc(10px + var(--safe-r));bottom:calc(10px + var(--safe-b));display:flex;align-items:center;gap:4px;padding:5px}
 .zoom{font-family:var(--f-mono);font-size:12px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
-body.bare .float:not(.viewbar){display:none}
+body.bare .float:not(.viewbar),body.bare .rcol{display:none}
 body.bare .viewbar .opt{display:none}
 .toast{position:fixed;left:50%;bottom:calc(70px + var(--safe-b));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;max-width:90vw}
 .toast.on{opacity:1}
-@media (max-width:600px){.topbar .code{display:none}.people{top:auto;bottom:calc(64px + var(--safe-b))}}
+@media (max-width:600px){.topbar .code{display:none}.rcol{top:auto;bottom:calc(64px + var(--safe-b));max-height:45vh}}
 </style>
 </head>
 <body>
@@ -132,9 +145,34 @@ body.bare .viewbar .opt{display:none}
   </div>
 </div>
 
-<div class="float people" id="people" hidden>
+<div class="rcol" id="rcol" hidden>
+<div class="float people" id="people">
   <div class="ph" data-fold="people"><span id="peopleTitle">参加している人</span><svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
   <div class="pb"><ul class="members" id="members"></ul></div>
+</div>
+<div class="float" id="elp">
+  <div class="ph" data-fold="elp">対称の仕掛け<svg class="chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l5 5 5-5"/></svg></div>
+  <div class="pb">
+    <div class="seg" id="addSeg">
+      <button class="btn mini" type="button" data-add="mir">＋鏡像</button>
+      <button class="btn mini" type="button" data-add="rot">＋回転</button>
+      <button class="btn mini" type="button" data-add="gli">＋映進</button>
+      <button class="btn mini" type="button" data-add="sup">＋重畳</button>
+    </div>
+    <div class="seg" id="supSeg" hidden>
+      <span class="note">重畳の動かし方：</span>
+      <button class="btn mini" type="button" data-sub="tra">並進</button>
+      <button class="btn mini" type="button" data-sub="rot">回転</button>
+      <button class="btn mini" type="button" data-sub="gli">映進</button>
+    </div>
+    <p class="note" id="placeNote" hidden>紙の上をタップすると、そこに置きます。<button class="btn mini" type="button" id="placeCancel">やめる</button></p>
+    <ul class="ellist" id="elList"></ul>
+    <p class="note" id="elHint">チェックを入れた仕掛けで、描いた線が複製されます（いくつでも同時に選べます）。</p>
+    <div class="edit" id="elEdit" hidden></div>
+    <label class="chk"><input type="checkbox" id="showSym">記号を表示</label>
+    <label class="chk"><input type="checkbox" id="coset">像ごとに色分けする</label>
+  </div>
+</div>
 </div>
 
 <div class="float viewbar" id="viewbar" hidden>
@@ -173,13 +211,15 @@ const DEFAULT_PAPER={x0:0,y0:0,x1:3000,y1:2000};
    rooms/nbicha/<部屋>/meta     {owner, created, updated, paper}
                      /members   {uid:{n,c,t}}
                      /cursors   {uid:{x,y}}
-                     /strokes   {key:{u,c,w,p,t}}   p = "x,y;x,y;…"（紙の座標、整数） */
+                     /strokes   {key:{u,c,w,p,t,els}}   p = "x,y;x,y;…"（紙の座標、整数）、els = 複製に使う仕掛けの id
+                     /elements  {key:{u,kind,sub,x,y,a,d,al,n,share,t}}  対称の仕掛け */
 function makeNet(room){
-  const h={stroke(){},remove(){},meta(){},members(){},cursor(){},conn(){}};
+  const h={stroke(){},remove(){},el(){},elRemove(){},meta(){},members(){},cursor(){},conn(){}};
   if(FIREBASE_CONFIG&&window.firebase){
     firebase.initializeApp(FIREBASE_CONFIG);const db=firebase.database(),R=db.ref('rooms/'+ROOT.replace(/\/$/,'')+'_'+room),TS=firebase.database.ServerValue.TIMESTAMP;
     const S=R.child('strokes'),C=R.child('cursors');
     S.on('child_added',s=>h.stroke(s.key,s.val()));S.on('child_changed',s=>h.stroke(s.key,s.val()));S.on('child_removed',s=>h.remove(s.key));
+    const E=R.child('elements');E.on('child_added',s=>h.el(s.key,s.val()));E.on('child_changed',s=>h.el(s.key,s.val()));E.on('child_removed',s=>h.elRemove(s.key));
     R.child('meta').on('value',s=>h.meta(s.val()||{}));
     R.child('members').on('value',s=>h.members(s.val()||{}));
     C.on('child_added',s=>h.cursor(s.key,s.val()));C.on('child_changed',s=>h.cursor(s.key,s.val()));C.on('child_removed',s=>h.cursor(s.key,null));
@@ -192,26 +232,33 @@ function makeNet(room){
       newKey:()=>S.push().key,
       put:(k,v)=>{S.child(k).set(v);touch();},
       del:k=>{S.child(k).remove();touch();},
+      elKey:()=>E.push().key,
+      putEl:(k,v)=>{E.child(k).set(v);touch();},
+      delEl:k=>{E.child(k).remove();touch();},
       cursor:p=>p?myCur.set(p):myCur.remove(),
       setMe:()=>me.update({n:ME.name||'名無し',c:ME.color})};
   }
   // 試し描き：同じ端末のタブ同士（BroadcastChannel）
   const bc=('BroadcastChannel' in window)?new BroadcastChannel('nb-'+room):null,key='nb-local-'+room;
-  let st;try{st=JSON.parse(localStorage.getItem(key)||'{}');}catch(_){st={};}st.strokes=st.strokes||{};st.meta=st.meta||{owner:UID,paper:DEFAULT_PAPER};
+  let st;try{st=JSON.parse(localStorage.getItem(key)||'{}');}catch(_){st={};}st.strokes=st.strokes||{};st.elements=st.elements||{};st.meta=st.meta||{owner:UID,paper:DEFAULT_PAPER};
   const save=()=>ls.set(key,JSON.stringify(st)),mem={};mem[UID]={n:ME.name||'名無し',c:ME.color};
   const send=m=>bc&&bc.postMessage(m);
   if(bc)bc.onmessage=e=>{const m=e.data;
     if(m.t==='put'){st.strokes[m.k]=m.v;h.stroke(m.k,m.v);}else if(m.t==='del'){delete st.strokes[m.k];h.remove(m.k);}
+    else if(m.t==='pe'){st.elements[m.k]=m.v;h.el(m.k,m.v);}else if(m.t==='de'){delete st.elements[m.k];h.elRemove(m.k);}
     else if(m.t==='hi'||m.t==='me'){mem[m.u]=m.m;h.members(mem);if(m.t==='hi')send({t:'me',u:UID,m:mem[UID]});}
     else if(m.t==='bye'){delete mem[m.u];h.members(mem);h.cursor(m.u,null);}
     else if(m.t==='cur')h.cursor(m.u,m.p);};
   addEventListener('pagehide',()=>send({t:'bye',u:UID}));
   save();
-  setTimeout(()=>{for(const k in st.strokes)h.stroke(k,st.strokes[k]);h.meta(st.meta);h.members(mem);h.conn(true);send({t:'hi',u:UID,m:mem[UID]});},0);
+  setTimeout(()=>{for(const k in st.elements)h.el(k,st.elements[k]);for(const k in st.strokes)h.stroke(k,st.strokes[k]);h.meta(st.meta);h.members(mem);h.conn(true);send({t:'hi',u:UID,m:mem[UID]});},0);
   return{h,online:false,
     newKey:()=>Date.now().toString(36)+rid(5),
     put:(k,v)=>{st.strokes[k]=v;save();send({t:'put',k,v});},
     del:k=>{delete st.strokes[k];save();send({t:'del',k});},
+    elKey:()=>'e'+Date.now().toString(36)+rid(4),
+    putEl:(k,v)=>{st.elements[k]=v;save();send({t:'pe',k,v});h.el(k,v);},
+    delEl:k=>{delete st.elements[k];save();send({t:'de',k});h.elRemove(k);},
     cursor:p=>send({t:'cur',u:UID,p}),
     setMe:()=>{mem[UID]={n:ME.name||'名無し',c:ME.color};send({t:'me',u:UID,m:mem[UID]});h.members(mem);}};
 }
@@ -223,7 +270,38 @@ const strokes=new Map();   // key -> {u,c,w,p:[[x,y]..],t,path,bb}
 function prep(s){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const P=new Path2D();
   s.p.forEach((q,i)=>{i?P.lineTo(q[0],q[1]):P.moveTo(q[0],q[1]);x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1]);});
   if(s.p.length===1)P.lineTo(s.p[0][0]+.01,s.p[0][1]);s.path=P;const r=s.w/2;s.bb=[x0-r,y0-r,x1+r,y1+r];return s;}
-const wire=s=>({u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t});
+/* ===== 対称の仕掛け ===== */
+// 行列 [a,b,c,d,e,f]：x' = a x + c y + e,  y' = b x + d y + f
+const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+function inv(m){const[a,b,c,d,e,f]=m,t=a*d-b*c;return[d/t,-b/t,-c/t,a/t,(c*f-d*e)/t,(b*e-a*f)/t];}
+const ap=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+const rad=d=>d*Math.PI/180;
+const about=(m,cx,cy)=>[m[0],m[1],m[2],m[3],cx-m[0]*cx-m[2]*cy+m[4],cy-m[1]*cx-m[3]*cy+m[5]];
+const Tm=(x,y)=>[1,0,0,1,x,y];
+const Rm=(t,cx,cy)=>about([Math.cos(t),Math.sin(t),-Math.sin(t),Math.cos(t),0,0],cx,cy);
+const Mm=(t,px,py)=>about([Math.cos(2*t),Math.sin(2*t),Math.sin(2*t),-Math.cos(2*t),0,0],px,py);
+const els=new Map();   // id -> 仕掛け
+const KIND={mir:'鏡像',rot:'回転',gli:'映進',sup:'重畳'},SUB={tra:'並進',rot:'回転',gli:'映進'};
+function elDefaults(kind,sub,x,y){
+  const b={u:UID,c:ME.color,kind,x:Math.round(x),y:Math.round(y),a:90,d:300,al:72,n:4,share:true,t:Date.now()};
+  if(kind==='mir')b.n=2;
+  if(kind==='gli'){b.a=0;b.d=240;b.n=4;}
+  if(kind==='sup'){b.sub=sub;if(sub==='tra'){b.a=0;b.d=360;b.n=4;}if(sub==='rot'){b.al=72;b.n=3;}if(sub==='gli'){b.a=0;b.d=240;b.n=4;}}
+  return b;}
+function elGen(el){const t=rad(el.a),v=[el.d*Math.cos(t),el.d*Math.sin(t)];
+  if(el.kind==='gli'||(el.kind==='sup'&&el.sub==='gli'))return mul(Tm(v[0],v[1]),Mm(t,el.x,el.y));
+  if(el.sub==='tra')return Tm(v[0],v[1]);
+  return Rm(rad(el.al),el.x,el.y);}
+// 原本以外の像（行列）
+function images(el){if(el._imgs)return el._imgs;let out=[];
+  if(el.kind==='mir')out=[Mm(rad(el.a),el.x,el.y)];
+  else if(el.kind==='rot'){for(let k=1;k<el.n;k++)out.push(Rm(2*Math.PI*k/el.n,el.x,el.y));}
+  else{const g=elGen(el);let m=g;for(let k=1;k<el.n;k++){out.push(m);m=mul(g,m);}}
+  return el._imgs=out;}
+const elLabel=el=>el.kind==='mir'?'鏡像':el.kind==='rot'?`回転 ×${el.n}`:el.kind==='gli'?`映進 ×${el.n}`:`重畳・${SUB[el.sub]} ×${el.n}`;
+const canUse=el=>el&&(el.u===UID||el.share);
+const COSET=['#14151B','#2B5AC8','#DE5F19','#2E9A57','#8A3FB8','#C9A227','#D6336C','#0A8F9A','#6B4F2A','#3A0CA3','#E07A00','#5E548E'];
+const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.els&&s.els.length)v.els=s.els;return v;};
 
 /* ===== 表示 ===== */
 const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
@@ -237,6 +315,25 @@ function fitView(){const m=40,s=Math.min((W-2*m)/(paper.x1-paper.x0),(H-2*m)/(pa
 function zoomAt(f,x,y){const[wx,wy]=toW(x,y);V.s=Math.max(.05,Math.min(20,V.s*f));if(V.flip){V.tx=x+V.s*wx;V.ty=y+V.s*wy;}else{V.tx=x-V.s*wx;V.ty=y-V.s*wy;}draw();}
 let raf=0;function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();});}
 const cursors=new Map(),members={};
+let V_sym=ls.get('nb-sym','1')==='1',V_coset=ls.get('nb-coset','0')==='1',editId=null;
+// 仕掛けの記号
+function drawSym(el,px){const col=(members[el.u]&&members[el.u].c)||el.c||'#B0233F',L=1e5,t=rad(el.a),d=[Math.cos(t),Math.sin(t)],sel=el._id===editId;
+  ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=(sel?2.6:1.8)*px;ctx.globalAlpha=sel?1:.85;
+  const line=(dash)=>{ctx.setLineDash(dash?[10*px,7*px]:[]);ctx.beginPath();ctx.moveTo(el.x-d[0]*L,el.y-d[1]*L);ctx.lineTo(el.x+d[0]*L,el.y+d[1]*L);ctx.stroke();ctx.setLineDash([]);};
+  const arrow=(x0,y0,x1,y1)=>{ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();const a=Math.atan2(y1-y0,x1-x0),h=11*px;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-h*Math.cos(a-.45),y1-h*Math.sin(a-.45));ctx.lineTo(x1-h*Math.cos(a+.45),y1-h*Math.sin(a+.45));ctx.closePath();ctx.fill();};
+  const poly=(n,r)=>{ctx.beginPath();if(n===2)ctx.ellipse(el.x,el.y,r*1.3,r*.62,0,0,Math.PI*2);else for(let i=0;i<n;i++){const a=-Math.PI/2+2*Math.PI*i/n;i?ctx.lineTo(el.x+r*Math.cos(a),el.y+r*Math.sin(a)):ctx.moveTo(el.x+r*Math.cos(a),el.y+r*Math.sin(a));}ctx.closePath();ctx.fill();ctx.lineWidth=2*px;ctx.strokeStyle='#fff';ctx.stroke();};
+  if(el.kind==='mir')line(false);
+  else if(el.kind==='rot')poly(Math.min(el.n,8),10*px);
+  else if(el.kind==='gli'||el.sub==='gli'){line(true);arrow(el.x,el.y,el.x+d[0]*el.d,el.y+d[1]*el.d);}
+  else if(el.sub==='tra'){for(let k=0;k<el.n-1;k++)arrow(el.x+d[0]*el.d*k,el.y+d[1]*el.d*k,el.x+d[0]*el.d*(k+1),el.y+d[1]*el.d*(k+1));}
+  else if(el.sub==='rot'){poly(2,8*px);ctx.beginPath();ctx.arc(el.x,el.y,40*px,-Math.PI/2,-Math.PI/2+rad(el.al));ctx.lineWidth=2*px;ctx.strokeStyle=col;ctx.stroke();}
+  if(sel){for(const h of handlesOf(el)){ctx.beginPath();ctx.arc(h.x,h.y,(h.k==='c'?7:6)*px,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle=col;ctx.stroke();}}
+  ctx.restore();}
+// 動かすための取っ手（持ち主だけ）：c = 位置、k = 向き・量
+function handlesOf(el){const out=[{k:'c',x:el.x,y:el.y}],t=rad(el.a),d=[Math.cos(t),Math.sin(t)];
+  if(el.kind==='mir'){const L=80/V.s;out.push({k:'a',x:el.x+d[0]*L,y:el.y+d[1]*L});}
+  else if(el.kind==='gli'||el.sub==='gli'||el.sub==='tra')out.push({k:'v',x:el.x+d[0]*el.d,y:el.y+d[1]*el.d});
+  return out;}
 function render(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   const m=mat();ctx.setTransform(m[0]*DPR,0,0,m[3]*DPR,m[4]*DPR,m[5]*DPR);
@@ -252,8 +349,13 @@ function render(){
   const a=toW(0,0),b=toW(W,H),vx0=Math.min(a[0],b[0]),vx1=Math.max(a[0],b[0]),vy0=Math.min(a[1],b[1]),vy1=Math.max(a[1],b[1]);
   ctx.lineCap='round';ctx.lineJoin='round';
   const list=[...strokes.values()].sort((p,q)=>(p.t||0)-(q.t||0));
-  for(const s of list){const bb=s.bb;if(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)continue;ctx.strokeStyle=s.c;ctx.lineWidth=s.w;ctx.stroke(s.path);}
+  const co=V_coset;
+  for(const s of list){const bb=s.bb;ctx.lineWidth=s.w;
+    if(!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;ctx.stroke(s.path);}
+    if(s.els)for(const id of s.els){const el=els.get(id);if(!el)continue;
+      images(el).forEach((m,k)=>{ctx.save();ctx.transform(...m);ctx.strokeStyle=co?COSET[(k+1)%COSET.length]:s.c;ctx.stroke(s.path);ctx.restore();});}}
   ctx.restore();
+  if(V_sym){ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();for(const el of els.values())drawSym(el,px);ctx.restore();}
   // 消しゴムの輪
   if(eraHint){ctx.beginPath();ctx.arc(eraHint[0],eraHint[1],eraR(),0,Math.PI*2);ctx.lineWidth=1.5*px;ctx.strokeStyle='rgba(20,21,27,.5)';ctx.setLineDash([4*px,3*px]);ctx.stroke();ctx.setLineDash([]);}
   // ほかの人のペン先
@@ -281,11 +383,13 @@ function densify(pts,step){if(pts.length<2)return pts.map(q=>q.slice());const ou
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/step);for(let k=1;k<=n;k++)out.push([Math.round(a[0]+(b[0]-a[0])*k/n),Math.round(a[1]+(b[1]-a[1])*k/n)]);}return out;}
 let erasing=null; // {orig:Map(key->v), made:Set(key)}
 function eraseSeg(a,b){const r=eraR(),x0=Math.min(a[0],b[0])-r,x1=Math.max(a[0],b[0])+r,y0=Math.min(a[1],b[1])-r,y1=Math.max(a[1],b[1])+r;let changed=false;
-  for(const[k,s]of[...strokes]){if(s.u!==UID)continue;const bb=s.bb;if(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1)continue;
-    const rr=(r+s.w*.35)**2,pts=densify(s.p,Math.max(2,s.w*.35)),keep=pts.map(p=>dist2Seg(p,a,b)>rr);if(keep.every(Boolean))continue;
+  for(const[k,s]of[...strokes]){if(s.u!==UID)continue;const bb=s.bb;if(!(s.els&&s.els.length)&&(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1))continue;
+    const rr=(r+s.w*.35)**2,pts=densify(s.p,Math.max(2,s.w*.35)),segs=[[a,b]];
+    if(s.els)for(const id of s.els){const el=els.get(id);if(el)for(const m of images(el)){const mi=inv(m);segs.push([ap(mi,a[0],a[1]),ap(mi,b[0],b[1])]);}}
+    const keep=pts.map(p=>segs.every(([u,v])=>dist2Seg(p,u,v)>rr));if(keep.every(Boolean))continue;
     if(!erasing.made.has(k)&&!erasing.orig.has(k))erasing.orig.set(k,{...s,p:s.p.map(q=>q.slice())});
     strokes.delete(k);erasing.made.delete(k);
-    let run=[];const flush=()=>{if(run.length){const nk=net.newKey();strokes.set(nk,prep({u:s.u,c:s.c,w:s.w,t:s.t,p:run}));erasing.made.add(nk);run=[];}};
+    let run=[];const flush=()=>{if(run.length){const nk=net.newKey();strokes.set(nk,prep({u:s.u,c:s.c,w:s.w,t:s.t,p:run,els:s.els}));erasing.made.add(nk);run=[];}};
     pts.forEach((p,i)=>{if(keep[i])run.push(p);else flush();});flush();changed=true;}
   if(changed)draw();}
 function eraseEnd(){if(!erasing)return;const{orig,made}=erasing;erasing=null;if(!orig.size)return;
@@ -299,7 +403,7 @@ const ptrs=new Map();let gest=null,panDrag=null;
 function clampP(p){return[Math.round(Math.max(paper.x0,Math.min(paper.x1,p[0]))),Math.round(Math.max(paper.y0,Math.min(paper.y1,p[1])))];}
 function sendCursor(x,y){const n=performance.now();if(n-lastCur<70)return;lastCur=n;net.cursor({x:Math.round(x),y:Math.round(y)});}
 function startGesture(){const ps=[...ptrs.values()];if(ps.length<2)return;const[a,b]=ps;gest={d:Math.hypot(a.x-b.x,a.y-b.y),m:[(a.x+b.x)/2,(a.y+b.y)/2],s:V.s,tx:V.tx,ty:V.ty};}
-function cancelStroke(){if(!cur)return;if(cur.kind==='pen'){strokes.delete(cur.k);}else eraseEnd();cur=null;draw();}
+function cancelStroke(){if(!cur)return;if(cur.kind==='pen'){strokes.delete(cur.k);}else if(cur.kind==='era')eraseEnd();cur=null;draw();}
 cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
   if(e.pointerType==='pen')penSeen=true;
   const touchPans=e.pointerType==='touch'&&($('#penOnly').checked||penSeen);
@@ -309,8 +413,10 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
   if(touchPans||tool==='hand'||e.button===1||spaceDown||(e.pointerType==='mouse'&&e.button!==0)){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   if(cur)return;
   const p=clampP(toW(e.clientX,e.clientY));
+  if(placing){const id=net.elKey(),el=elDefaults(placing.kind,placing.sub,p[0],p[1]);net.putEl(id,el);useSet.add(id);saveUse();editId=id;setPlacing(null);renderEls();return;}
+  if(editId){const el=els.get(editId);if(el&&el.u===UID){const w=toW(e.clientX,e.clientY);for(const h of handlesOf(el))if(Math.hypot(h.x-w[0],h.y-w[1])*V.s<16){cur={kind:'handle',id:e.pointerId,h:h.k,el:editId};return;}}}
   if(tool==='era'){erasing={orig:new Map(),made:new Set()};cur={kind:'era',id:e.pointerId,last:p};eraHint=p;eraseSeg(p,p);return;}
-  const k=net.newKey(),s=prep({u:UID,c:ME.color,w:+$('#size').value,p:[p],t:Date.now()});strokes.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,lastSend:0};draw();});
+  const k=net.newKey(),use=[...useSet].filter(id=>canUse(els.get(id))),s=prep({u:UID,c:ME.color,w:+$('#size').value,p:[p],t:Date.now(),els:use.length?use:undefined});strokes.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,lastSend:0};draw();});
 cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY;}
   const w=toW(e.clientX,e.clientY);if(net&&(e.pointerType!=='touch'||cur))sendCursor(w[0],w[1]);
   if(tool==='era'&&e.pointerType!=='touch'){eraHint=w;if(!cur)draw();}
@@ -318,13 +424,17 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
     const s=Math.max(.05,Math.min(20,gest.s*d/gest.d)),f=s/gest.s;V.s=s;V.tx=m[0]+(gest.tx-gest.m[0])*f;V.ty=m[1]+(gest.ty-gest.m[1])*f;draw();return;}
   if(panDrag&&e.pointerId===panDrag.id){V.tx=panDrag.tx+e.clientX-panDrag.x;V.ty=panDrag.ty+e.clientY-panDrag.y;draw();return;}
   if(!cur||e.pointerId!==cur.id)return;
+  if(cur.kind==='handle'){const el=els.get(cur.el);if(!el)return;const w=clampP(toW(e.clientX,e.clientY));
+    if(cur.h==='c'){el.x=w[0];el.y=w[1];}
+    else{const dx=w[0]-el.x,dy=w[1]-el.y;let a=Math.atan2(dy,dx)*180/Math.PI;if(!e.shiftKey)a=Math.round(a/15)*15;el.a=((a%360)+360)%360;if(cur.h==='v')el.d=Math.max(20,Math.round(Math.hypot(dx,dy)));}
+    el._imgs=null;const n=performance.now();if(!cur.last||n-cur.last>100){cur.last=n;pushEl(cur.el);}renderEdit();draw();return;}
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of evs){const p=clampP(toW(ev.clientX,ev.clientY));
     if(cur.kind==='era'){eraseSeg(cur.last,p);cur.last=p;eraHint=p;continue;}
     const l=cur.s.p[cur.s.p.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
   if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(n-cur.lastSend>90){cur.lastSend=n;net.put(cur.k,wire(cur.s));}}
   draw();});
-function finishStroke(){if(!cur)return;if(cur.kind==='pen'){net.put(cur.k,wire(cur.s));undoStack.push({add:[cur.k],del:[]});}else eraseEnd();cur=null;}
+function finishStroke(){if(!cur)return;if(cur.kind==='handle'){pushEl(cur.el);cur=null;return;}if(cur.kind==='pen'){net.put(cur.k,wire(cur.s));undoStack.push({add:[cur.k],del:[]});}else eraseEnd();cur=null;}
 const up=e=>{ptrs.delete(e.pointerId);if(gest&&ptrs.size<2)gest=null;if(panDrag&&panDrag.id===e.pointerId)panDrag=null;
   if(cur&&e.pointerId===cur.id){finishStroke();}if(e.pointerType==='touch'&&!ptrs.size){eraHint=null;}draw();};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -335,13 +445,16 @@ let gs=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();gs=V.s;});
 
 /* ===== 部屋に入る ===== */
 function enterRoom(code){
-  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#tools','#people','#viewbar'])$(id).hidden=false;
+  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#tools','#rcol','#viewbar'])$(id).hidden=false;
   $('#codeLbl').textContent=code;document.title='ンビチャ・'+code;
   net=makeNet(code);
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,p:dec(v.p)}));draw();};
   net.h.remove=k=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;strokes.delete(k);draw();};
+  net.h.el=(k,v)=>{if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
+  net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k)editId=null;renderEls();draw();};
+  useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;
   net.h.meta=m=>{meta=m||{};const first=!meta._seen;paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();if(first){meta._seen=1;}draw();};
-  net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();draw();};
+  net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();draw();};
   net.h.cursor=(u,p)=>{if(!p)cursors.delete(u);else cursors.set(u,{...p,seen:Date.now()});draw();};
   net.h.conn=on=>{const d=$('#connDot');d.classList.toggle('off',!on);d.title=net.online?(on?'つながっています':'接続が切れています'):'試し描き（この端末のタブ同士だけ）';if(net.online&&!on)toast('接続が切れました。つながり直すのを待っています…');};
   resize();fitView();
@@ -349,6 +462,44 @@ function enterRoom(code){
 function renderMembers(){const ids=Object.keys(members);$('#peopleTitle').textContent=`参加している人（${ids.length}）`;
   $('#members').innerHTML=ids.map(u=>{const v=members[u];return`<li><i style="background:${esc(v.c||'#999')}"></i><span>${esc(v.n||'名無し')}</span>${u===meta.owner?'<span class="badge">部屋の主</span>':''}${u===UID?'<span class="badge">あなた</span>':''}</li>`;}).join('');}
 function roomFromHash(){const h=decodeURIComponent(location.hash.slice(1));return /^[a-z0-9]{6,32}$/.test(h)?h:null;}
+
+/* ===== 仕掛けの板 ===== */
+let useSet=new Set(),roomCode='',placing=null,delArm=0;
+const saveUse=()=>ls.set('nb-use-'+roomCode,JSON.stringify([...useSet]));
+function pushEl(id){const el=els.get(id);if(!el)return;const v={};for(const k of['u','c','kind','sub','x','y','a','d','al','n','share','t'])if(el[k]!==undefined)v[k]=el[k];net.putEl(id,v);}
+function setPlacing(p){placing=p;$('#placeNote').hidden=!p;$('#supSeg').hidden=true;cv.style.cursor=p?'copy':'';}
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;if(k==='sup'){$('#supSeg').hidden=!$('#supSeg').hidden;return;}setPlacing({kind:k});});
+document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>setPlacing({kind:'sup',sub:b.dataset.sub}));
+$('#placeCancel').onclick=()=>setPlacing(null);
+function renderEls(){
+  const list=[...els.values()].sort((a,b)=>(a.t||0)-(b.t||0));
+  for(const id of[...useSet]){const el=els.get(id);if(el&&!canUse(el))useSet.delete(id);}
+  $('#elList').innerHTML=list.map(el=>{const m=members[el.u],who=el.u===UID?'あなた':(m?m.n:'不在の人'),ok=canUse(el);
+    return`<li data-id="${el._id}" class="${el._id===editId?'sel':''}"><input type="checkbox" data-use ${useSet.has(el._id)&&ok?'checked':''} ${ok?'':'disabled'} aria-label="この仕掛けで描く"><i style="background:${esc((m&&m.c)||el.c||'#999')}"></i><span class="nm">${elLabel(el)}（${esc(who)}）</span><button class="btn mini" type="button" data-edit>${el.u===UID?'設定':'詳しく'}</button></li>`;}).join('');
+  $('#elHint').hidden=!list.length;renderEdit();}
+$('#elList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;
+  if(e.target.matches('[data-use]')){if(e.target.checked)useSet.add(id);else useSet.delete(id);saveUse();return;}
+  if(e.target.closest('[data-edit]')){editId=editId===id?null:id;delArm=0;renderEls();draw();}};
+function numF(lab,key,min,max,step,val){return`<div class="f"><span style="min-width:4.5em">${lab}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><input type="number" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;}
+function renderEdit(){const box=$('#elEdit'),el=editId&&els.get(editId);if(!el){box.hidden=true;box.innerHTML='';return;}box.hidden=false;
+  if(document.activeElement&&box.contains(document.activeElement)&&document.activeElement.type==='number')return; // 入力中は書き換えない
+  const mine=el.u===UID,m=members[el.u];let f='';
+  if(el.kind==='mir')f+=numF('軸の向き','a',0,359,1,el.a);
+  if(el.kind==='rot')f+=numF('像の数','n',2,12,1,el.n);
+  if(el.kind==='gli'||el.sub==='gli')f+=numF('軸の向き','a',0,359,1,el.a)+numF('ずらす量','d',20,2000,1,el.d)+numF('像の数','n',2,24,1,el.n);
+  if(el.sub==='tra')f+=numF('向き','a',0,359,1,el.a)+numF('距離','d',20,2000,1,el.d)+numF('像の数','n',2,24,1,el.n);
+  if(el.sub==='rot')f+=numF('回す角度','al',1,359,1,el.al)+numF('像の数','n',2,24,1,el.n);
+  box.innerHTML=`<h4>${elLabel(el)}</h4>`+(mine?f+`<label class="chk"><input type="checkbox" id="elShare" ${el.share?'checked':''}>他の人もこの仕掛けで描ける</label>
+    <p class="note">紙の上の白い丸をドラッグすると位置を、もう一つの丸で向きや量を変えられます。</p>
+    <div class="seg"><button class="btn mini" type="button" id="elDel">${delArm?'もう一度押すと消えます':'この仕掛けを消す'}</button><button class="btn mini" type="button" id="elClose">閉じる</button></div>`
+    :`<p class="note">持ち主：${esc(m?m.n:'不在の人')}。${el.share?'この仕掛けで描けます。':'持ち主だけが描ける設定です。'}動かせるのは持ち主だけです。</p><div class="seg"><button class="btn mini" type="button" id="elClose">閉じる</button></div>`);
+  box.querySelectorAll('[data-k]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.k;let v=+inp.value;if(isNaN(v))return;v=Math.max(+inp.min,Math.min(+inp.max,v));el[k]=v;el._imgs=null;
+    box.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==inp)o.value=v;});draw();clearTimeout(renderEdit.t);renderEdit.t=setTimeout(()=>{pushEl(editId);},150);});
+  const sh=$('#elShare');if(sh)sh.onchange=()=>{el.share=sh.checked;pushEl(editId);};
+  $('#elClose').onclick=()=>{editId=null;renderEls();draw();};
+  const del=$('#elDel');if(del)del.onclick=()=>{if(!delArm){delArm=Date.now();renderEdit();setTimeout(()=>{delArm=0;renderEdit();},3500);return;}net.delEl(editId);useSet.delete(editId);saveUse();editId=null;delArm=0;renderEls();draw();};}
+$('#showSym').checked=V_sym;$('#showSym').onchange=e=>{V_sym=e.target.checked;ls.set('nb-sym',V_sym?'1':'0');draw();};
+$('#coset').checked=V_coset;$('#coset').onchange=e=>{V_coset=e.target.checked;ls.set('nb-coset',V_coset?'1':'0');draw();};
 
 /* ===== 画面の操作 ===== */
 $('#nameIn').value=ME.name;$('#nameIn').oninput=e=>{ME.name=e.target.value.trim();ls.set('nb-name',ME.name);};
@@ -378,7 +529,8 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if(e.key===' '){spaceDown=true;cv.style.cursor='grab';e.preventDefault();}
   else if(e.key==='Tab'){e.preventDefault();$('#bareBtn').click();}
   else if(e.key==='p')setTool('pen');else if(e.key==='e')setTool('era');else if(e.key==='h')setTool('hand');
-  else if(e.key==='0')fitView();});
+  else if(e.key==='0')fitView();
+  else if(e.key==='Escape'){setPlacing(null);}});
 addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;setTool(tool);}});
 addEventListener('resize',()=>{if(net)resize();});
 
