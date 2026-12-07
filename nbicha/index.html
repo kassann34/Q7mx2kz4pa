@@ -103,15 +103,25 @@ label.rng input{flex:1;min-width:0}
 .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 7px;color:var(--muted)}
 .viewbar{right:calc(10px + var(--safe-r));bottom:calc(10px + var(--safe-b));display:flex;align-items:center;gap:4px;padding:5px}
 .zoom{font-family:var(--f-mono);font-size:12px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
-body.bare .float:not(.viewbar):not(.selbar),body.bare .rcol{display:none}
+body.bare .float:not(.viewbar):not(.selbar):not(.qbar),body.bare .rcol{display:none}
 body.bare .viewbar .opt{display:none}
 .chatlog{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;-webkit-user-select:text;user-select:text}
 .chatlog .m b{font-weight:700;margin-right:6px}
 .chatlog .sys{color:var(--muted);font-size:12px}
-.selbar{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--safe-b));display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;max-width:calc(100vw - 24px);justify-content:center}
+.qbar{left:calc(10px + var(--safe-l));bottom:calc(10px + var(--safe-b));max-width:calc(100vw - 260px - var(--safe-l) - var(--safe-r));display:flex;align-items:center;gap:6px;padding:5px;overflow-x:auto;scrollbar-width:none}
+.qbar::-webkit-scrollbar{display:none}
+.qgrp{display:flex;gap:4px;align-items:center;flex:none}
+.qsep{width:1px;height:28px;background:var(--line);flex:none}
+.qb{width:38px;min-height:36px}
+.qsw{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);padding:0;cursor:pointer;flex:none}
+.qsw[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--accent)}
+.qwc{min-height:34px;padding:3px 10px;font-size:12.5px;white-space:nowrap;border-radius:999px}
+.qwc b{font-family:var(--f-mono);margin-left:4px}
+@media (max-width:700px){.qbar{max-width:calc(100vw - 20px);bottom:calc(64px + var(--safe-b))}}
+.selbar{left:50%;transform:translateX(-50%);bottom:calc(62px + var(--safe-b));display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;max-width:calc(100vw - 24px);justify-content:center}
 .reqs{position:fixed;z-index:15;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 24px))}
 .reqs .card{background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(20,21,27,.18);display:flex;flex-direction:column;gap:8px;font-size:13.5px}
-.toast{position:fixed;left:50%;bottom:calc(70px + var(--safe-b));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;max-width:90vw}
 .toast.on{opacity:1}
 @media (max-width:600px){.topbar .code{display:none}.rcol{top:auto;bottom:calc(64px + var(--safe-b));max-height:45vh}}
 </style>
@@ -264,6 +274,12 @@ body.bare .viewbar .opt{display:none}
   <button class="btn opt zoom" id="zFit" type="button" title="紙全体を表示">100%</button>
   <button class="btn ib opt" id="zIn" type="button" aria-label="拡大">＋</button>
   <button class="btn ib" id="bareBtn" aria-pressed="false" type="button" title="道具をすべて隠す（Tab）" aria-label="道具をすべて隠す"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 7h14M7 7v10"/></svg></button>
+</div>
+<div class="float qbar" id="qbar" hidden>
+  <div class="qgrp" id="qTools"></div><span class="qsep"></span>
+  <div class="qgrp" id="qColors"></div><span class="qsep"></span>
+  <button class="btn ib qb" type="button" id="qUndo" title="戻す" aria-label="戻す"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3.5 8.5 7 12"/><path d="M4 8.5h7.5a4 4 0 010 8H9"/></svg></button>
+  <span class="qsep" id="qWcSep"></span><div class="qgrp" id="qWc"></div>
 </div>
 <div class="float selbar" id="selBar" hidden>
   <span class="note" id="selCount"></span>
@@ -813,7 +829,7 @@ let gs=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();gs=V.s;});
 
 /* ===== 部屋に入る ===== */
 function enterRoom(code){
-  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#tools','#rcol','#viewbar'])$(id).hidden=false;
+  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#tools','#rcol','#viewbar','#qbar'])$(id).hidden=false;renderQbar();
   $('#codeLbl').textContent=code;document.title='ンビチャ・'+code;
   net=makeNet(code);
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,h:decH(v),p:dec(v.p)}));draw();};
@@ -1021,6 +1037,26 @@ $('#reqCards').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;con
   if(e.target.closest('[data-ok]')){const el=els.get(r.el);if(el){el.mv=r.from;pushEl(r.el,el);}}
   if(e.target.closest('[data-ok]')||e.target.closest('[data-ng]'))net.delC('reqs',r._id);};
 
+/* ===== 下の帯：道具・色・描き込むコピーをワンタップで ===== */
+const QT=[['pen','#tPen'],['era','#tEra'],['fill','#tFill'],['dot','#tDot'],['shape','#tShape'],['sel','#tSel'],['axis','#tAxis'],['hand','#tHand']];
+let usedColors=[];try{usedColors=JSON.parse(ls.get('nb-used','[]'))||[];}catch(_){usedColors=[];}
+function renderQbar(){if(!$('#qTools').children.length){$('#qTools').innerHTML=QT.map(([t,src])=>`<button class="btn ib qb" type="button" data-qt="${t}" title="${$(src).title}" aria-label="${$(src).getAttribute('aria-label')}">${$(src).innerHTML}</button>`).join('');}
+  document.querySelectorAll('[data-qt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.qt===tool));
+  const cs=[ME.color,...usedColors.filter(c=>c!==ME.color)].slice(0,5);
+  $('#qColors').innerHTML=cs.map(c=>`<button class="qsw" type="button" data-qc="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');
+  // 描き込むコピー：使っている仕掛けごとに、押すたびに次のコピーへ
+  const chips=[];
+  for(const id of useSet){const el=els.get(id);if(!el||!canUse(el))continue;const n=copyCount(el);if(n<2)continue;const k=wcMap[id]|0;chips.push(`<button class="btn qwc" type="button" data-qw="${id}" title="押すと次のコピーへ">${esc(elLabel(el))}<b>${k?`${k+1}/${n}`:`原本/${n}`}</b></button>`);}
+  for(const el of els.values())if(el.kind==='inv')chips.push(`<button class="btn qwc" type="button" data-qw="${el._id}" title="元の範囲／出す側を切り替え" aria-pressed="${invWrite===el._id}">図地反転<b>${invWrite===el._id?'出す側':'元'}</b></button>`);
+  $('#qWc').innerHTML=chips.join('');$('#qWcSep').hidden=!chips.length;}
+$('#qbar').onclick=e=>{const t=e.target.closest('[data-qt]');if(t){setTool(t.dataset.qt);return;}
+  const c=e.target.closest('[data-qc]');if(c){setColor(c.dataset.qc);return;}
+  const w=e.target.closest('[data-qw]');if(w){const id=w.dataset.qw,el=els.get(id);if(!el)return;
+    if(el.kind==='inv'){invWrite=invWrite===id?null:id;toast(invWrite?'図地反転：出す側に描きます（出す側では白抜きに）':'図地反転：元の範囲に描きます');}
+    else{const n=copyCount(el);wcMap[id]=((wcMap[id]|0)+1)%n;toast(`${elLabel(el)}：${wcMap[id]?`${wcMap[id]+1}つ目`:'原本'}に描きます`);}
+    saveWc();renderEls();draw();}};
+$('#qUndo').onclick=()=>undo();
+
 /* ===== どのコピーに描き込むか（自分だけ） ===== */
 let wcMap={},invWrite=null; // wcMap[仕掛け]=像の番号（0 は原本）、invWrite=出す側に描く図地反転
 const saveWc=()=>{ls.set('nb-wc-'+roomCode,JSON.stringify(wcMap));ls.set('nb-wi-'+roomCode,invWrite||'');};
@@ -1039,7 +1075,7 @@ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.data
 document.querySelectorAll('[data-til]').forEach(b=>b.onclick=()=>setPlacing({kind:'til',sub:b.dataset.til}));
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>setPlacing({kind:'sup',sub:b.dataset.sub}));
 $('#placeCancel').onclick=()=>setPlacing(null);
-function renderEls(){
+function renderEls(){setTimeout(renderQbar,0);
   const list=[...els.values()].filter(e=>!(draft&&draft.isNew&&e._id===draft.id)).sort((a,b)=>(a.t||0)-(b.t||0));if(draft&&draft.isNew)list.push({...draft.el,_new:true});
   for(const id of[...useSet]){const el=els.get(id);if(el&&!canUse(el))useSet.delete(id);}
   $('#elList').innerHTML=list.map(el=>{const m=members[el.u],who=el.u===UID?'あなた':(m?m.n:'不在の人'),ok=canUse(el);
@@ -1109,7 +1145,7 @@ $('#mkRoom').onclick=()=>{if(needName())return;location.hash=rid(10);};
 $('#joinBtn').onclick=()=>{if(needName())return;const c=$('#codeIn').value.trim().toLowerCase();if(!/^[a-z0-9]{6,32}$/.test(c)){toast('合言葉は英数字6文字以上です');return;}if(location.hash.slice(1)===c)enterRoom(c);else location.hash=c;};
 addEventListener('hashchange',()=>location.reload());
 $('#shareBtn').onclick=async()=>{const u=location.href;try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました');}catch(_){prompt('このリンクを送ってください',u);}};
-const setTool=t=>{if(t!=='sel')clearSel();tool=t;for(const[id,k]of[['#tSel','sel'],['#tShape','shape'],['#tDot','dot'],['#tText','text'],['#tFill','fill']])$(id).setAttribute('aria-pressed',t===k);$('#fillSeg').hidden=t!=='fill';$('#shapeSeg').hidden=t!=='shape';$('#textBox').hidden=t!=='text';$('#tAxis').setAttribute('aria-pressed',t==='axis');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':t==='axis'?(placing?'copy':'default'):'crosshair';if(t!=='era'){eraHint=null;draw();}};
+const setTool=t=>{if(t!=='sel')clearSel();tool=t;setTimeout(renderQbar,0);for(const[id,k]of[['#tSel','sel'],['#tShape','shape'],['#tDot','dot'],['#tText','text'],['#tFill','fill']])$(id).setAttribute('aria-pressed',t===k);$('#fillSeg').hidden=t!=='fill';$('#shapeSeg').hidden=t!=='shape';$('#textBox').hidden=t!=='text';$('#tAxis').setAttribute('aria-pressed',t==='axis');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':t==='axis'?(placing?'copy':'default'):'crosshair';if(t!=='era'){eraHint=null;draw();}};
 $('#tAxis').onclick=()=>setTool('axis');$('#tSel').onclick=()=>setTool('sel');$('#tShape').onclick=()=>setTool('shape');$('#tDot').onclick=()=>{setTool('dot');if(!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');draw();}};$('#tText').onclick=()=>setTool('text');$('#tFill').onclick=()=>setTool('fill');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
 $('#undoBtn').onclick=undo;
 $('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
@@ -1119,7 +1155,7 @@ const PRESET=[];for(const[sat,lit]of[[75,30],[80,48],[85,68],[80,86]])for(let h=
 for(let i=0;i<12;i++){const v=Math.round(20+i*(232/11));PRESET.push('#'+[v,v,v].map(x=>x.toString(16).padStart(2,'0')).join(''));}
 PRESET[48]='#14151B';
 let recent=[];try{recent=JSON.parse(ls.get('nb-recent','[]'))||[];}catch(_){recent=[];}
-function setColor(c){ME.color=c;ls.set('nb-color',c);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));if(!$('#mixer').hidden)loadMixer(c);if(tool!=='pen'&&tool!=='shape'&&tool!=='dot'&&tool!=='fill')setTool('pen');clearTimeout(setColor.t);setColor.t=setTimeout(()=>net&&net.setMe(),300);}
+function setColor(c){ME.color=c;ls.set('nb-color',c);usedColors=[c,...usedColors.filter(x=>x!==c)].slice(0,8);ls.set('nb-used',JSON.stringify(usedColors));setTimeout(renderQbar,0);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));if(!$('#mixer').hidden)loadMixer(c);if(tool!=='pen'&&tool!=='shape'&&tool!=='dot'&&tool!=='fill')setTool('pen');clearTimeout(setColor.t);setColor.t=setTimeout(()=>net&&net.setMe(),300);}
 function renderRecent(){$('#recent').innerHTML=recent.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');}
 $('#colors').innerHTML=PRESET.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');renderRecent();
 $('#recent').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
