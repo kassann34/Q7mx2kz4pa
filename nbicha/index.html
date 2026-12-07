@@ -301,11 +301,11 @@ const P3=['x,y','-y,x-y','-x+y,-x'];
 const GROUPS={
   // 帯状（フリーズ群）：x 方向に周期 a、y はそのままの長さ
   p111:{kind:'frieze',ops:ops('x,y'),desc:'並進だけ'},
-  p1a1:{kind:'frieze',ops:ops('x,y','x+1/2,-y'),desc:'映進'},
+  p1g1:{kind:'frieze',ops:ops('x,y','x+1/2,-y'),desc:'映進'},
   pm11:{kind:'frieze',ops:ops('x,y','-x,y'),desc:'│軸の鏡映'},
   p1m1:{kind:'frieze',ops:ops('x,y','x,-y'),desc:'─軸の鏡映'},
   p112:{kind:'frieze',ops:ops('x,y','-x,-y'),desc:'180°回転'},
-  pma2:{kind:'frieze',ops:ops('x,y','-x,-y','-x+1/2,y','x+1/2,-y'),desc:'│軸の鏡映＋映進'},
+  pmg2:{kind:'frieze',ops:ops('x,y','-x,-y','-x+1/2,y','x+1/2,-y'),desc:'│軸の鏡映＋映進'},
   pmm2:{kind:'frieze',ops:ops('x,y','-x,-y','-x,y','x,-y'),desc:'│軸と─軸の鏡映'},
   // 平面（文様群）
   p1:{kind:'wall',lat:'obl',ops:ops('x,y'),desc:'並進だけ'},
@@ -534,12 +534,15 @@ const ptrs=new Map();let gest=null,panDrag=null;
 function clampP(p){return[Math.round(Math.max(paper.x0,Math.min(paper.x1,p[0]))),Math.round(Math.max(paper.y0,Math.min(paper.y1,p[1])))];}
 function sendCursor(x,y){const n=performance.now();if(n-lastCur<70)return;lastCur=n;net.cursor({x:Math.round(x),y:Math.round(y)});}
 function startGesture(){const ps=[...ptrs.values()];if(ps.length<2)return;const[a,b]=ps;gest={d:Math.hypot(a.x-b.x,a.y-b.y),m:[(a.x+b.x)/2,(a.y+b.y)/2],s:V.s,tx:V.tx,ty:V.ty};}
-function cancelStroke(){if(!cur)return;if(cur.kind==='pen'){strokes.delete(cur.k);}else if(cur.kind==='era')eraseEnd();cur=null;draw();}
+function cancelStroke(){if(!cur)return;
+  if(cur.kind==='pen'){strokes.delete(cur.k);if(cur.sent)net.del(cur.k);}
+  else if(cur.kind==='era'&&erasing){for(const k of erasing.made)strokes.delete(k);for(const[k,v]of erasing.orig)strokes.set(k,prep({...v,p:v.p.map(q=>q.slice())}));erasing=null;}
+  cur=null;draw();}
 cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
   if(e.pointerType==='pen')penSeen=true;
   const touchPans=e.pointerType==='touch'&&($('#penOnly').checked||penSeen);
   if(ptrs.size>=2&&[...ptrs.values()].every(p=>p.type==='touch')){ // 2本指：拡大・移動
-    if(cur&&cur.kind==='pen'&&cur.p.length<6)cancelStroke();else if(cur){finishStroke();}
+    if(cur&&cur.touch&&(cur.kind==='pen'||cur.kind==='era'))cancelStroke();else if(cur)finishStroke();
     panDrag=null;startGesture();return;}
   if(touchPans||tool==='hand'||e.button===1||spaceDown||(e.pointerType==='mouse'&&e.button!==0)){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   if(cur)return;
@@ -552,8 +555,8 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
     let best=null;for(const el of els.values()){const d=symDist(el,w)*V.s;if(d<16&&(!best||d<best.d))best={el,d};}
     if(best){openEdit(best.el._id);return;}
     panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
-  if(tool==='era'){erasing={orig:new Map(),made:new Set()};cur={kind:'era',id:e.pointerId,last:p};eraHint=p;eraseSeg(p,p);return;}
-  const k=net.newKey(),use=[...useSet].filter(id=>canUse(els.get(id))),s=prep({u:UID,c:ME.color,w:+$('#size').value,p:[p],t:Date.now(),els:use.length?use:undefined});strokes.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,lastSend:0};draw();});
+  if(tool==='era'){erasing={orig:new Map(),made:new Set()};cur={kind:'era',id:e.pointerId,last:p,touch:e.pointerType==='touch'};eraHint=p;eraseSeg(p,p);return;}
+  const k=net.newKey(),use=[...useSet].filter(id=>canUse(els.get(id))),s=prep({u:UID,c:ME.color,w:+$('#size').value,p:[p],t:Date.now(),els:use.length?use:undefined});strokes.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,lastSend:0,t0:performance.now(),touch:e.pointerType==='touch'};draw();});
 cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY;}
   const w=toW(e.clientX,e.clientY);if(net&&(e.pointerType!=='touch'||cur))sendCursor(w[0],w[1]);
   if(tool==='era'&&e.pointerType!=='touch'){eraHint=w;if(!cur)draw();}
@@ -574,15 +577,16 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
   for(const ev of evs){const p=clampP(toW(ev.clientX,ev.clientY));
     if(cur.kind==='era'){eraseSeg(cur.last,p);cur.last=p;eraHint=p;continue;}
     const l=cur.s.p[cur.s.p.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
-  if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(n-cur.lastSend>90){cur.lastSend=n;net.put(cur.k,wire(cur.s));}}
+  if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(n-cur.lastSend>90&&!(cur.touch&&n-cur.t0<250)){cur.lastSend=n;cur.sent=true;net.put(cur.k,wire(cur.s));}}
   draw();});
 function finishStroke(){if(!cur)return;if(cur.kind==='handle'){const el=draft&&draft.el;if(el&&el.kind==='til'){if(el.fx0>el.fx1)[el.fx0,el.fx1]=[el.fx1,el.fx0];if(el.fy0>el.fy1)[el.fy0,el.fy1]=[el.fy1,el.fy0];}cur=null;draw();return;}if(cur.kind==='pen'){net.put(cur.k,wire(cur.s));undoStack.push({add:[cur.k],del:[]});}else eraseEnd();cur=null;}
-const up=e=>{ptrs.delete(e.pointerId);if(gest&&ptrs.size<2)gest=null;if(panDrag&&panDrag.id===e.pointerId)panDrag=null;
+const up=e=>{ptrs.delete(e.pointerId);if(gest&&ptrs.size<2){gest=null;for(const id of ptrs.keys())ptrs.get(id).afterGest=true;}if(panDrag&&panDrag.id===e.pointerId)panDrag=null;
   if(cur&&e.pointerId===cur.id){finishStroke();}if(e.pointerType==='touch'&&!ptrs.size){eraHint=null;}draw();};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){eraHint=null;draw();net&&net.cursor(null);}});
 cv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){zoomAt(Math.exp(-e.deltaY*.01),e.clientX,e.clientY);}else{V.tx-=e.deltaX;V.ty-=e.deltaY;draw();}},{passive:false});
 // Safari のピンチ
+document.addEventListener('gesturestart',e=>e.preventDefault());
 let gs=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();gs=V.s;});cv.addEventListener('gesturechange',e=>{e.preventDefault();if(gs&&!ptrs.size)zoomAt(gs*e.scale/V.s,e.clientX,e.clientY);});
 
 /* ===== 部屋に入る ===== */
@@ -592,7 +596,7 @@ function enterRoom(code){
   net=makeNet(code);
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,p:dec(v.p)}));draw();};
   net.h.remove=k=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;strokes.delete(k);draw();};
-  net.h.el=(k,v)=>{if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
+  net.h.el=(k,v)=>{if(v&&v.grp)v.grp=({p1a1:'p1g1',pma2:'pmg2'})[v.grp]||v.grp;if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
   net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k&&!(draft&&draft.isNew)){editId=null;draft=null;}renderEls();draw();};
   useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;
   net.h.meta=m=>{meta=m||{};const first=!meta._seen;paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();if(first){meta._seen=1;}draw();};
