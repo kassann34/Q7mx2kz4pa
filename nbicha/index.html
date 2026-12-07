@@ -63,6 +63,12 @@ input[type=text]{font:inherit;border:1px solid var(--line);background:var(--surf
 .float.closed .pb{display:none}
 .pb{padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
+.colors{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.colors .sw{width:100%;height:auto;aspect-ratio:1;border-width:1.5px}
+#recent .sw{width:24px;height:24px}
+.pick{position:relative;width:28px;height:28px;border-radius:50%;border:1.5px dashed var(--muted);display:grid;place-items:center;cursor:pointer;overflow:hidden;flex:none}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.pick span{font-size:15px;color:var(--muted);pointer-events:none}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
 label.chk{display:flex;align-items:center;gap:8px;font-size:13px}
@@ -161,7 +167,8 @@ body.bare .viewbar .opt{display:none}
     <div class="seg"><button class="btn mini" type="button" data-layer="ink" aria-pressed="true">清書</button><button class="btn mini" type="button" data-layer="sketch" aria-pressed="false">下書き（自分だけ）</button></div>
     <label class="chk" id="skCopyRow" hidden><input type="checkbox" id="skCopy">下書きも仕掛けで複製する</label>
     <label class="rng" title="太さ">太さ<input type="range" id="size" min="2" max="80" value="14"><span id="sizeV" style="font-family:var(--f-mono);font-size:12px;min-width:2ch">14</span></label>
-    <div class="seg" id="colors"></div>
+    <div class="colors" id="colors"></div>
+    <div class="row" style="gap:6px"><label class="pick" title="好きな色を選ぶ"><input type="color" id="colorPick" aria-label="好きな色を選ぶ"><span>＋</span></label><div class="seg" id="recent" style="gap:4px"></div></div>
     <label class="chk"><input type="checkbox" id="grid">方眼</label>
     <div class="seg" id="gsSeg"><span class="note" style="align-self:center">方眼の大きさ</span><button class="btn mini" type="button" data-gs="10">10</button><button class="btn mini" type="button" data-gs="25">25</button><button class="btn mini" type="button" data-gs="50">50</button><button class="btn mini" type="button" data-gs="100">100</button></div>
     <label class="chk"><input type="checkbox" id="snap">方眼に合わせて描く（ペン・図形）</label>
@@ -233,7 +240,7 @@ body.bare .viewbar .opt{display:none}
 </div>
 <div class="float selbar" id="selBar" hidden>
   <span class="note" id="selCount"></span>
-  <button class="btn mini" type="button" data-sel="rot">90°回す</button><button class="btn mini" type="button" data-sel="fx">左右反転</button><button class="btn mini" type="button" data-sel="fy">上下反転</button>
+  <span class="row" style="gap:4px;flex-wrap:nowrap"><input type="number" id="selAng" value="90" step="1" style="width:64px;font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:4px 6px" aria-label="回す角度">°<button class="btn mini" type="button" data-sel="rot">回す</button><button class="btn mini" type="button" data-sel="rotm" title="逆向きに回す">逆に回す</button></span><button class="btn mini" type="button" data-sel="fx">左右反転</button><button class="btn mini" type="button" data-sel="fy">上下反転</button>
   <button class="btn mini" type="button" data-sel="up">拡大</button><button class="btn mini" type="button" data-sel="down">縮小</button><button class="btn mini" type="button" data-sel="dup">複製</button><button class="btn mini" type="button" data-sel="del">削除</button><button class="btn mini" type="button" data-sel="none">選択をやめる</button>
 </div>
 <div class="reqs"><div id="voteCard" style="display:contents"></div><div id="reqCards" style="display:contents"></div></div>
@@ -820,8 +827,10 @@ function selOp(op){if(!selKeys.size)return;const L=LY(),bb=selBB(),cx=(bb[0]+bb[
   if(op==='none'){clearSel();return;}
   if(op==='del'){const del=[];for(const k of selKeys){const s=L.map.get(k);if(s){del.push({k,v:{...s,p:s.p.map(q=>q.slice())}});L.map.delete(k);L.del(k);}}undoStack.push({L,add:[],del});clearSel();return;}
   if(op==='dup'){const add=[],nk=new Set();for(const k of selKeys){const s=L.map.get(k);if(!s)continue;const k2=L.key(),s2=prep({...s,t:Date.now(),p:s.p.map(q=>[q[0]+40,q[1]+40])});L.map.set(k2,s2);L.put(k2,s2);add.push(k2);nk.add(k2);}undoStack.push({L,add,del:[]});selKeys=nk;$('#selCount').textContent=`${nk.size} 本を選択`;draw();return;}
-  const m={rot:Rm(Math.PI/2,cx,cy),fx:Mm(Math.PI/2,cx,cy),fy:Mm(0,cx,cy),up:about([1.25,0,0,1.25,0,0],cx,cy),down:about([.8,0,0,.8,0,0],cx,cy)}[op];
+  const ang=rad(+$('#selAng').value||0);
+  const m={rot:Rm(ang,cx,cy),rotm:Rm(-ang,cx,cy),fx:Mm(Math.PI/2,cx,cy),fy:Mm(0,cx,cy),up:about([1.25,0,0,1.25,0,0],cx,cy),down:about([.8,0,0,.8,0,0],cx,cy)}[op];
   selBegin();selApply(m);selCommit();}
+$('#selAng').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();selOp('rot');}};
 $('#selBar').onclick=e=>{const b=e.target.closest('[data-sel]');if(b)selOp(b.dataset.sel);};
 
 /* ===== チャット ===== */
@@ -934,8 +943,18 @@ const setTool=t=>{if(t!=='sel')clearSel();tool=t;for(const[id,k]of[['#tSel','sel
 $('#tAxis').onclick=()=>setTool('axis');$('#tSel').onclick=()=>setTool('sel');$('#tShape').onclick=()=>setTool('shape');$('#tDot').onclick=()=>{setTool('dot');if(!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');draw();}};$('#tText').onclick=()=>setTool('text');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
 $('#undoBtn').onclick=undo;
 $('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
-$('#colors').innerHTML=INK.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');
-$('#colors').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ME.color=b.dataset.c;ls.set('nb-color',ME.color);document.querySelectorAll('#colors .sw').forEach(x=>x.setAttribute('aria-pressed',x===b));setTool('pen');net&&net.setMe();};
+// 8つの色相 × 濃・中・淡 の24色と、自分で選んだ色（最近の8色）
+const PRESET=['#14151B','#B3261E','#C2570C','#A87900','#2E7D32','#00796B','#1F5FBF','#6A3FB8',
+  '#5B6072','#E5484D','#F07A2B','#E0B000','#43A047','#13A89E','#3D86E8','#8E5CD9',
+  '#B8BCC8','#F4A3A6','#F8BE8F','#F2DA7A','#A5D6A7','#8EDDD5','#A9C8F5','#CDB6F0'];
+let recent=[];try{recent=JSON.parse(ls.get('nb-recent','[]'))||[];}catch(_){recent=[];}
+function setColor(c){ME.color=c;ls.set('nb-color',c);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));$('#colorPick').value=/^#[0-9a-f]{6}$/i.test(c)?c:'#000000';if(tool!=='pen'&&tool!=='shape'&&tool!=='dot')setTool('pen');net&&net.setMe();}
+function renderRecent(){$('#recent').innerHTML=recent.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');}
+$('#colors').innerHTML=PRESET.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');renderRecent();
+$('#recent').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
+$('#colorPick').oninput=e=>setColor(e.target.value);
+$('#colorPick').onchange=e=>{const c=e.target.value;recent=[c,...recent.filter(x=>x!==c)].slice(0,8);ls.set('nb-recent',JSON.stringify(recent));renderRecent();setColor(c);};
+$('#colors').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
 document.querySelectorAll('[data-gs]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.gs===GS);b.onclick=()=>{GS=+b.dataset.gs;ls.set('nb-gs',GS);document.querySelectorAll('[data-gs]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();};});
 $('#snap').checked=snap;$('#snap').onchange=e=>{snap=e.target.checked;ls.set('nb-snap',snap?'1':'0');if(snap&&!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');}draw();};
 $('#grid').checked=grid;$('#grid').onchange=e=>{grid=e.target.checked;ls.set('nb-grid',grid?'1':'0');draw();};
