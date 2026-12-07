@@ -163,6 +163,8 @@ body.bare .viewbar .opt{display:none}
     <label class="rng" title="太さ">太さ<input type="range" id="size" min="2" max="80" value="14"><span id="sizeV" style="font-family:var(--f-mono);font-size:12px;min-width:2ch">14</span></label>
     <div class="seg" id="colors"></div>
     <label class="chk"><input type="checkbox" id="grid">方眼</label>
+    <div class="seg" id="gsSeg"><span class="note" style="align-self:center">方眼の大きさ</span><button class="btn mini" type="button" data-gs="10">10</button><button class="btn mini" type="button" data-gs="25">25</button><button class="btn mini" type="button" data-gs="50">50</button><button class="btn mini" type="button" data-gs="100">100</button></div>
+    <label class="chk"><input type="checkbox" id="snap">方眼に合わせて描く（ペン・図形）</label>
     <label class="chk"><input type="checkbox" id="penOnly">ペンだけで描く（指は紙を動かす）</label>
     <label class="chk" id="hostEraRow" hidden><input type="checkbox" id="hostEra">消しゴムで誰の線でも消す（部屋の主）</label>
   </div>
@@ -486,6 +488,10 @@ const elFor=(f,id)=>f&&f.snap&&f.snap[id]?snapEl(f,id):getEl(id);
 const COSET=['#14151B','#2B5AC8','#DE5F19','#2E9A57','#8A3FB8','#C9A227','#D6336C','#0A8F9A','#6B4F2A','#3A0CA3','#E07A00','#5E548E'];
 const wire=s=>{const v={u:s.u,c:s.c,w:s.w,p:enc(s.p),t:s.t};if(s.els&&s.els.length)v.els=s.els;if(s.f)v.f=1;return v;};
 
+/* ===== 方眼の大きさ・方眼に合わせる（自分の画面だけの設定） ===== */
+let GS=+ls.get('nb-gs','50')||50,snap=ls.get('nb-snap','0')==='1';
+const snapP=p=>snap?[Math.round(p[0]/GS)*GS,Math.round(p[1]/GS)*GS]:p;
+
 /* ===== 層：清書（みんなと共有）と下書き（自分だけ・この端末に保存） ===== */
 let layer='ink',skCopy=ls.get('nb-skcopy','0')==='1';const sketch=new Map();
 const INKL={map:strokes,put:(k,s)=>net.put(k,wire(s)),del:k=>net.del(k),key:()=>net.newKey()};
@@ -562,15 +568,15 @@ function render(){
   // 紙
   ctx.fillStyle='#F7F8F4';ctx.shadowColor='rgba(20,21,27,.25)';ctx.shadowBlur=14*DPR;ctx.fillRect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.shadowBlur=0;ctx.shadowColor='transparent';
   ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();
-  if(grid){const step=V.s<.25?250:50;ctx.lineWidth=px;ctx.strokeStyle='rgba(20,21,27,.07)';ctx.beginPath();
+  if(grid){let step=GS;while(step*V.s<6)step*=5;const major=step*5;ctx.lineWidth=px;ctx.strokeStyle='rgba(20,21,27,.08)';ctx.beginPath();
     for(let x=Math.ceil(paper.x0/step)*step;x<=paper.x1;x+=step){ctx.moveTo(x,paper.y0);ctx.lineTo(x,paper.y1);}
     for(let y=Math.ceil(paper.y0/step)*step;y<=paper.y1;y+=step){ctx.moveTo(paper.x0,y);ctx.lineTo(paper.x1,y);}ctx.stroke();
-    if(step===50){ctx.strokeStyle='rgba(20,21,27,.13)';ctx.beginPath();for(let x=Math.ceil(paper.x0/250)*250;x<=paper.x1;x+=250){ctx.moveTo(x,paper.y0);ctx.lineTo(x,paper.y1);}for(let y=Math.ceil(paper.y0/250)*250;y<=paper.y1;y+=250){ctx.moveTo(paper.x0,y);ctx.lineTo(paper.x1,y);}ctx.stroke();}}
+    if(major*V.s>=30){ctx.strokeStyle='rgba(20,21,27,.15)';ctx.beginPath();for(let x=Math.ceil(paper.x0/major)*major;x<=paper.x1;x+=major){ctx.moveTo(x,paper.y0);ctx.lineTo(x,paper.y1);}for(let y=Math.ceil(paper.y0/major)*major;y<=paper.y1;y+=major){ctx.moveTo(paper.x0,y);ctx.lineTo(paper.x1,y);}ctx.stroke();}}
   // 見えている範囲
   const a=toW(0,0),b=toW(W,H),vx0=Math.min(a[0],b[0]),vx1=Math.max(a[0],b[0]),vy0=Math.min(a[1],b[1]),vy1=Math.max(a[1],b[1]);
   ctx.lineCap='round';ctx.lineJoin='round';
   const co=V_coset;
-  const paint=s=>{if(s.f){ctx.fillStyle=ctx.strokeStyle;ctx.fill(s.path);}else ctx.stroke(s.path);};
+  const paint=s=>{if(s.f){ctx.fillStyle=ctx.strokeStyle;ctx.fill(s.path);const lw=ctx.lineWidth;ctx.lineWidth=1.2*px;ctx.stroke(s.path);ctx.lineWidth=lw;}else ctx.stroke(s.path);};
   // 下書き（自分だけ）
   if(sketch.size){ctx.globalAlpha=.32;for(const s of sketch.values()){ctx.lineWidth=s.w;ctx.strokeStyle=s.c;paint(s);if(s.els)for(const id of s.els){const el=getEl(id);if(!el)continue;
       if(el.kind==='til'){ctx.save();ctx.beginPath();ctx.rect(el.fx0,el.fy0,el.fx1-el.fx0,el.fy1-el.fy0);ctx.clip();}
@@ -682,8 +688,8 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
   const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:ME.color,w:+$('#size').value,t:Date.now(),els:use.length?use:undefined};
   if(tool==='dot'){cur={kind:'dot',id:e.pointerId,L:Lr,base,cells:new Set(),keys:[],last:p};paintCell(p);draw();return;}
   const k=Lr.key();
-  if(tool==='shape'){const s=prep({...base,p:[p,p]});Lr.map.set(k,s);cur={kind:'shape',k,id:e.pointerId,s,a:p,L:Lr,touch:e.pointerType==='touch'};draw();return;}
-  const s=prep({...base,p:[p]});Lr.map.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,L:Lr,lastSend:0,t0:performance.now(),touch:e.pointerType==='touch'};draw();});
+  if(tool==='shape'){const a0=snapP(p),s=prep({...base,p:[a0,a0]});Lr.map.set(k,s);cur={kind:'shape',k,id:e.pointerId,s,a:a0,L:Lr,touch:e.pointerType==='touch'};draw();return;}
+  const s=prep({...base,p:[snapP(p)]});Lr.map.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,L:Lr,lastSend:0,t0:performance.now(),touch:e.pointerType==='touch'};draw();});
 cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY;}
   const w=toW(e.clientX,e.clientY);if(net&&(e.pointerType!=='touch'||cur))sendCursor(w[0],w[1]);
   if(tool==='era'&&e.pointerType!=='touch'){eraHint=w;if(!cur)draw();}
@@ -705,12 +711,12 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
   if(cur.kind==='sample'){const w=toW(e.clientX,e.clientY);cur.t.x=Math.round(cur.o0[0]+w[0]-cur.w0[0]);cur.t.y=Math.round(cur.o0[1]+w[1]-cur.w0[1]);draw();return;}
   if(cur.kind==='selrect'){selRect.b=clampP(toW(e.clientX,e.clientY));draw();return;}
   if(cur.kind==='selmove'){const w=toW(e.clientX,e.clientY);selApply(Tm(Math.round(w[0]-cur.w0[0]),Math.round(w[1]-cur.w0[1])));return;}
-  if(cur.kind==='dot'){for(const ev of(e.getCoalescedEvents?e.getCoalescedEvents():[e])){const q=clampP(toW(ev.clientX,ev.clientY)),l=cur.last||q,n=Math.max(1,Math.ceil(Math.hypot(q[0]-l[0],q[1]-l[1])/(CELL/3)));for(let i=1;i<=n;i++)paintCell([l[0]+(q[0]-l[0])*i/n,l[1]+(q[1]-l[1])*i/n]);cur.last=q;}draw();return;}
-  if(cur.kind==='shape'){cur.s.p=shapePts(cur.a,clampP(toW(e.clientX,e.clientY)),e.shiftKey);prep(cur.s);draw();return;}
+  if(cur.kind==='dot'){for(const ev of(e.getCoalescedEvents?e.getCoalescedEvents():[e])){const q=clampP(toW(ev.clientX,ev.clientY)),l=cur.last||q,n=Math.max(1,Math.ceil(Math.hypot(q[0]-l[0],q[1]-l[1])/(GS/3)));for(let i=1;i<=n;i++)paintCell([l[0]+(q[0]-l[0])*i/n,l[1]+(q[1]-l[1])*i/n]);cur.last=q;}draw();return;}
+  if(cur.kind==='shape'){cur.s.p=shapePts(cur.a,snapP(clampP(toW(e.clientX,e.clientY))),e.shiftKey);prep(cur.s);draw();return;}
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of evs){const p=clampP(toW(ev.clientX,ev.clientY));
     if(cur.kind==='era'){eraseSeg(cur.last,p);cur.last=p;eraHint=p;continue;}
-    const l=cur.s.p[cur.s.p.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
+    const l=cur.s.p[cur.s.p.length-1];if(snap){const r0=cur.raw||l,n=Math.max(1,Math.ceil(Math.hypot(p[0]-r0[0],p[1]-r0[1])/(GS/3)));for(let i=1;i<=n;i++){const q=snapP([r0[0]+(p[0]-r0[0])*i/n,r0[1]+(p[1]-r0[1])*i/n]),z=cur.s.p[cur.s.p.length-1];if(q[0]!==z[0]||q[1]!==z[1])cur.s.p.push(q);}cur.raw=p;}else if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
   if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(cur.L===INKL&&n-cur.lastSend>90&&!(cur.touch&&n-cur.t0<250)){cur.lastSend=n;cur.sent=true;net.put(cur.k,wire(cur.s));}}
   draw();});
 function finishStroke(){if(!cur)return;
@@ -769,7 +775,7 @@ function unfixFrame(id){const f=frames.get(id);if(!f)return;
   net.delC('frames',id);toast('固定を解きました');}
 
 /* ===== 図形・ドット ===== */
-let shape='line';const CELL=50;
+let shape='line';
 document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{shape=b.dataset.shape;document.querySelectorAll('[data-shape]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
 function shapePts(a,b,sq){let dx=b[0]-a[0],dy=b[1]-a[1];
   if(shape==='line'){if(sq){const ang=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4),L=Math.hypot(dx,dy);dx=Math.round(L*Math.cos(ang));dy=Math.round(L*Math.sin(ang));}return[a,[a[0]+dx,a[1]+dy]];}
@@ -777,11 +783,11 @@ function shapePts(a,b,sq){let dx=b[0]-a[0],dy=b[1]-a[1];
   const x0=a[0],y0=a[1],x1=a[0]+dx,y1=a[1]+dy;
   if(shape==='rect')return[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]];
   const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=Math.abs(dx)/2,ry=Math.abs(dy)/2,out=[];for(let i=0;i<=72;i++){const t=i/72*Math.PI*2;out.push([Math.round(cx+rx*Math.cos(t)),Math.round(cy+ry*Math.sin(t))]);}return out;}
-function paintCell(p){const i=Math.floor(p[0]/CELL),j=Math.floor(p[1]/CELL),key=i+','+j;if(cur.cells.has(key))return;cur.cells.add(key);
-  const x=i*CELL,y=j*CELL;
+function paintCell(p){const i=Math.floor(p[0]/GS),j=Math.floor(p[1]/GS),key=i+','+j;if(cur.cells.has(key))return;cur.cells.add(key);
+  const x=i*GS,y=j*GS;
   // すでに自分が塗ったマスなら重ねない
   for(const s of cur.L.map.values())if(s.f&&s.u===UID&&s.p[0][0]===x&&s.p[0][1]===y)return;
-  const k=cur.L.key();cur.L.map.set(k,prep({...cur.base,w:1,f:1,p:[[x,y],[x+CELL,y],[x+CELL,y+CELL],[x,y+CELL]]}));cur.keys.push(k);}
+  const k=cur.L.key();cur.L.map.set(k,prep({...cur.base,w:1,f:1,p:[[x,y],[x+GS,y],[x+GS,y+GS],[x,y+GS]]}));cur.keys.push(k);}
 
 /* ===== 見本の字（自分だけ） ===== */
 let samples=[],selSample=null,sFont='sans';
@@ -930,6 +936,8 @@ $('#undoBtn').onclick=undo;
 $('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
 $('#colors').innerHTML=INK.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');
 $('#colors').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ME.color=b.dataset.c;ls.set('nb-color',ME.color);document.querySelectorAll('#colors .sw').forEach(x=>x.setAttribute('aria-pressed',x===b));setTool('pen');net&&net.setMe();};
+document.querySelectorAll('[data-gs]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.gs===GS);b.onclick=()=>{GS=+b.dataset.gs;ls.set('nb-gs',GS);document.querySelectorAll('[data-gs]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();};});
+$('#snap').checked=snap;$('#snap').onchange=e=>{snap=e.target.checked;ls.set('nb-snap',snap?'1':'0');if(snap&&!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');}draw();};
 $('#grid').checked=grid;$('#grid').onchange=e=>{grid=e.target.checked;ls.set('nb-grid',grid?'1':'0');draw();};
 $('#penOnly').checked=ls.get('nb-penonly','0')==='1';$('#penOnly').onchange=e=>ls.set('nb-penonly',e.target.checked?'1':'0');
 $('#flipBtn').onclick=()=>{const c=toW(W/2,H/2);V.flip=!V.flip;$('#flipBtn').setAttribute('aria-pressed',V.flip);if(V.flip){V.tx=W/2+V.s*c[0];V.ty=H/2+V.s*c[1];}else{V.tx=W/2-V.s*c[0];V.ty=H/2-V.s*c[1];}draw();};
