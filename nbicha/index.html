@@ -56,7 +56,7 @@ input[type=text]{font:inherit;border:1px solid var(--line);background:var(--surf
 .topbar .code{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;margin:0 4px}
 .dot.off{background:var(--warn)}
-.tools{top:calc(68px + var(--safe-t));left:calc(10px + var(--safe-l));width:min(232px,calc(100vw - 20px));display:flex;flex-direction:column}
+.tools{top:calc(68px + var(--safe-t));left:calc(10px + var(--safe-l));width:min(256px,calc(100vw - 20px));display:flex;flex-direction:column}
 .ph{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;cursor:pointer;font-size:12px;font-family:var(--f-mono);letter-spacing:.06em;color:var(--muted)}
 .ph .chev{margin-left:auto;transition:transform .15s}
 .float.closed .chev{transform:rotate(-90deg)}
@@ -135,6 +135,7 @@ body.bare .viewbar .opt{display:none}
     <div class="seg">
       <button class="btn ib" id="tPen" aria-pressed="true" type="button" title="ペン（P）" aria-label="ペン"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16l-4 1 1-4z"/></svg></button>
       <button class="btn ib" id="tEra" aria-pressed="false" type="button" title="消しゴム（自分の線だけ・E）" aria-label="消しゴム"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M11 4l5 5-7 7H5l-2-2z"/><path d="M8 7l5 5"/><path d="M9 16h8"/></svg></button>
+      <button class="btn ib" id="tAxis" aria-pressed="false" type="button" title="軸モード：仕掛けを置く・選ぶ・動かす（A）" aria-label="軸モード"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 2v16" stroke-dasharray="2.5 2"/><path d="M7.5 6L4 10l3.5 4"/><path d="M12.5 6L16 10l-3.5 4"/></svg></button>
       <button class="btn ib" id="tHand" aria-pressed="false" type="button" title="紙を動かす（H）" aria-label="紙を動かす"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10V4.5a1.2 1.2 0 012.4 0V9"/><path d="M9.4 9V3.5a1.2 1.2 0 012.4 0V9"/><path d="M11.8 9V4.5a1.2 1.2 0 012.4 0v6.5c0 3-2 5.5-5 5.5-2 0-3.2-1-4.4-2.6L3 11.2a1.2 1.2 0 012-1.4l2 2"/></svg></button>
       <button class="btn ib" id="undoBtn" type="button" title="自分の操作を1つ戻す（Ctrl+Z）" aria-label="戻す"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3.5 8.5 7 12"/><path d="M4 8.5h7.5a4 4 0 010 8H9"/></svg></button>
     </div>
@@ -316,8 +317,14 @@ function zoomAt(f,x,y){const[wx,wy]=toW(x,y);V.s=Math.max(.05,Math.min(20,V.s*f)
 let raf=0;function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();});}
 const cursors=new Map(),members={};
 let V_sym=ls.get('nb-sym','1')==='1',V_coset=ls.get('nb-coset','0')==='1',editId=null;
+// 設定中の仕掛け（「設定する」を押すまで自分の画面だけ）
+let draft=null; // {id, el, isNew}
+const getEl=id=>draft&&draft.id===id?draft.el:els.get(id);
+function openEdit(id){const el=els.get(id);editId=id;delArm=0;draft=(el&&el.u===UID)?{id,el:{...el,_imgs:null},isNew:false}:null;renderEls();draw();}
+function closeEdit(){editId=null;draft=null;delArm=0;renderEls();draw();}
 // 仕掛けの記号
-function drawSym(el,px){const col=(members[el.u]&&members[el.u].c)||el.c||'#B0233F',L=1e5,t=rad(el.a),d=[Math.cos(t),Math.sin(t)],sel=el._id===editId;
+function drawSym(el,px,isDraft){const col=(members[el.u]&&members[el.u].c)||el.c||'#B0233F',L=1e5,t=rad(el.a),d=[Math.cos(t),Math.sin(t)],sel=el._id===editId;
+  if(isDraft){ctx.save();ctx.globalAlpha=.9;}
   ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=(sel?2.6:1.8)*px;ctx.globalAlpha=sel?1:.85;
   const line=(dash)=>{ctx.setLineDash(dash?[10*px,7*px]:[]);ctx.beginPath();ctx.moveTo(el.x-d[0]*L,el.y-d[1]*L);ctx.lineTo(el.x+d[0]*L,el.y+d[1]*L);ctx.stroke();ctx.setLineDash([]);};
   const arrow=(x0,y0,x1,y1)=>{ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();const a=Math.atan2(y1-y0,x1-x0),h=11*px;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-h*Math.cos(a-.45),y1-h*Math.sin(a-.45));ctx.lineTo(x1-h*Math.cos(a+.45),y1-h*Math.sin(a+.45));ctx.closePath();ctx.fill();};
@@ -327,8 +334,11 @@ function drawSym(el,px){const col=(members[el.u]&&members[el.u].c)||el.c||'#B023
   else if(el.kind==='gli'||el.sub==='gli'){line(true);arrow(el.x,el.y,el.x+d[0]*el.d,el.y+d[1]*el.d);}
   else if(el.sub==='tra'){for(let k=0;k<el.n-1;k++)arrow(el.x+d[0]*el.d*k,el.y+d[1]*el.d*k,el.x+d[0]*el.d*(k+1),el.y+d[1]*el.d*(k+1));}
   else if(el.sub==='rot'){poly(2,8*px);ctx.beginPath();ctx.arc(el.x,el.y,40*px,-Math.PI/2,-Math.PI/2+rad(el.al));ctx.lineWidth=2*px;ctx.strokeStyle=col;ctx.stroke();}
-  if(sel){for(const h of handlesOf(el)){ctx.beginPath();ctx.arc(h.x,h.y,(h.k==='c'?7:6)*px,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle=col;ctx.stroke();}}
-  ctx.restore();}
+  if(sel&&isDraft){for(const h of handlesOf(el)){ctx.beginPath();ctx.arc(h.x,h.y,(h.k==='c'?15:7)*px,0,Math.PI*2);if(h.k!=='c'){ctx.fillStyle='#fff';ctx.fill();}ctx.lineWidth=2.5*px;ctx.strokeStyle=col;ctx.setLineDash(h.k==='c'?[5*px,4*px]:[]);ctx.stroke();ctx.setLineDash([]);}}
+  ctx.restore();if(isDraft)ctx.restore();}
+function symDist(el,w){const t=rad(el.a),d=[Math.cos(t),Math.sin(t)],dx=w[0]-el.x,dy=w[1]-el.y,c=Math.hypot(dx,dy);
+  if(el.kind==='mir'||el.kind==='gli'||el.sub==='gli')return Math.min(c,Math.abs(-d[1]*dx+d[0]*dy)+ (c>400/V.s?1e9:0));
+  return c;}
 // 動かすための取っ手（持ち主だけ）：c = 位置、k = 向き・量
 function handlesOf(el){const out=[{k:'c',x:el.x,y:el.y}],t=rad(el.a),d=[Math.cos(t),Math.sin(t)];
   if(el.kind==='mir'){const L=80/V.s;out.push({k:'a',x:el.x+d[0]*L,y:el.y+d[1]*L});}
@@ -352,10 +362,10 @@ function render(){
   const co=V_coset;
   for(const s of list){const bb=s.bb;ctx.lineWidth=s.w;
     if(!(bb[2]<vx0||bb[0]>vx1||bb[3]<vy0||bb[1]>vy1)){ctx.strokeStyle=co&&s.els&&s.els.length?COSET[0]:s.c;ctx.stroke(s.path);}
-    if(s.els)for(const id of s.els){const el=els.get(id);if(!el)continue;
+    if(s.els)for(const id of s.els){const el=getEl(id);if(!el)continue;
       images(el).forEach((m,k)=>{ctx.save();ctx.transform(...m);ctx.strokeStyle=co?COSET[(k+1)%COSET.length]:s.c;ctx.stroke(s.path);ctx.restore();});}}
   ctx.restore();
-  if(V_sym){ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();for(const el of els.values())drawSym(el,px);ctx.restore();}
+  if(V_sym||draft){ctx.save();ctx.beginPath();ctx.rect(paper.x0,paper.y0,paper.x1-paper.x0,paper.y1-paper.y0);ctx.clip();if(V_sym)for(const el of els.values())if(!(draft&&draft.id===el._id))drawSym(el,px);if(draft)drawSym(draft.el,px,true);ctx.restore();}
   // 消しゴムの輪
   if(eraHint){ctx.beginPath();ctx.arc(eraHint[0],eraHint[1],eraR(),0,Math.PI*2);ctx.lineWidth=1.5*px;ctx.strokeStyle='rgba(20,21,27,.5)';ctx.setLineDash([4*px,3*px]);ctx.stroke();ctx.setLineDash([]);}
   // ほかの人のペン先
@@ -413,8 +423,14 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
   if(touchPans||tool==='hand'||e.button===1||spaceDown||(e.pointerType==='mouse'&&e.button!==0)){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   if(cur)return;
   const p=clampP(toW(e.clientX,e.clientY));
-  if(placing){const id=net.elKey(),el=elDefaults(placing.kind,placing.sub,p[0],p[1]);net.putEl(id,el);useSet.add(id);saveUse();editId=id;setPlacing(null);renderEls();return;}
-  if(editId){const el=els.get(editId);if(el&&el.u===UID){const w=toW(e.clientX,e.clientY);for(const h of handlesOf(el))if(Math.hypot(h.x-w[0],h.y-w[1])*V.s<16){cur={kind:'handle',id:e.pointerId,h:h.k,el:editId};return;}}}
+  if(tool==='axis'){
+    if(placing){const id=net.elKey(),el={...elDefaults(placing.kind,placing.sub,p[0],p[1]),_id:id};draft={id,el,isNew:true};editId=id;delArm=0;setPlacing(null);renderEls();draw();return;}
+    const w=toW(e.clientX,e.clientY);
+    if(draft){for(const h of handlesOf(draft.el))if(Math.hypot(h.x-w[0],h.y-w[1])*V.s<18){cur={kind:'handle',id:e.pointerId,h:h.k};return;}}
+    // 記号の近くを押すとその仕掛けを選ぶ
+    let best=null;for(const el of els.values()){const d=symDist(el,w)*V.s;if(d<16&&(!best||d<best.d))best={el,d};}
+    if(best){openEdit(best.el._id);return;}
+    panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   if(tool==='era'){erasing={orig:new Map(),made:new Set()};cur={kind:'era',id:e.pointerId,last:p};eraHint=p;eraseSeg(p,p);return;}
   const k=net.newKey(),use=[...useSet].filter(id=>canUse(els.get(id))),s=prep({u:UID,c:ME.color,w:+$('#size').value,p:[p],t:Date.now(),els:use.length?use:undefined});strokes.set(k,s);cur={kind:'pen',k,id:e.pointerId,s,lastSend:0};draw();});
 cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY;}
@@ -424,17 +440,17 @@ cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(pt){pt.x
     const s=Math.max(.05,Math.min(20,gest.s*d/gest.d)),f=s/gest.s;V.s=s;V.tx=m[0]+(gest.tx-gest.m[0])*f;V.ty=m[1]+(gest.ty-gest.m[1])*f;draw();return;}
   if(panDrag&&e.pointerId===panDrag.id){V.tx=panDrag.tx+e.clientX-panDrag.x;V.ty=panDrag.ty+e.clientY-panDrag.y;draw();return;}
   if(!cur||e.pointerId!==cur.id)return;
-  if(cur.kind==='handle'){const el=els.get(cur.el);if(!el)return;const w=clampP(toW(e.clientX,e.clientY));
+  if(cur.kind==='handle'){const el=draft&&draft.el;if(!el)return;const w=clampP(toW(e.clientX,e.clientY));
     if(cur.h==='c'){el.x=w[0];el.y=w[1];}
     else{const dx=w[0]-el.x,dy=w[1]-el.y;let a=Math.atan2(dy,dx)*180/Math.PI;if(!e.shiftKey)a=Math.round(a/15)*15;el.a=((a%360)+360)%360;if(cur.h==='v')el.d=Math.max(20,Math.round(Math.hypot(dx,dy)));}
-    el._imgs=null;const n=performance.now();if(!cur.last||n-cur.last>100){cur.last=n;pushEl(cur.el);}renderEdit();draw();return;}
+    el._imgs=null;renderEdit(true);draw();return;}
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of evs){const p=clampP(toW(ev.clientX,ev.clientY));
     if(cur.kind==='era'){eraseSeg(cur.last,p);cur.last=p;eraHint=p;continue;}
     const l=cur.s.p[cur.s.p.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])*V.s>=1.5)cur.s.p.push(p);}
   if(cur.kind==='pen'){prep(cur.s);const n=performance.now();if(n-cur.lastSend>90){cur.lastSend=n;net.put(cur.k,wire(cur.s));}}
   draw();});
-function finishStroke(){if(!cur)return;if(cur.kind==='handle'){pushEl(cur.el);cur=null;return;}if(cur.kind==='pen'){net.put(cur.k,wire(cur.s));undoStack.push({add:[cur.k],del:[]});}else eraseEnd();cur=null;}
+function finishStroke(){if(!cur)return;if(cur.kind==='handle'){cur=null;return;}if(cur.kind==='pen'){net.put(cur.k,wire(cur.s));undoStack.push({add:[cur.k],del:[]});}else eraseEnd();cur=null;}
 const up=e=>{ptrs.delete(e.pointerId);if(gest&&ptrs.size<2)gest=null;if(panDrag&&panDrag.id===e.pointerId)panDrag=null;
   if(cur&&e.pointerId===cur.id){finishStroke();}if(e.pointerType==='touch'&&!ptrs.size){eraHint=null;}draw();};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -451,7 +467,7 @@ function enterRoom(code){
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,p:dec(v.p)}));draw();};
   net.h.remove=k=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;strokes.delete(k);draw();};
   net.h.el=(k,v)=>{if(cur&&cur.kind==='handle'&&cur.el===k)return;els.set(k,{...v,_id:k});renderEls();draw();};
-  net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k)editId=null;renderEls();draw();};
+  net.h.elRemove=k=>{els.delete(k);useSet.delete(k);if(editId===k&&!(draft&&draft.isNew)){editId=null;draft=null;}renderEls();draw();};
   useSet=new Set(JSON.parse(ls.get('nb-use-'+code,'[]')||'[]'));roomCode=code;
   net.h.meta=m=>{meta=m||{};const first=!meta._seen;paper={...DEFAULT_PAPER,...(meta.paper||{})};renderMembers();if(first){meta._seen=1;}draw();};
   net.h.members=m=>{for(const k in members)delete members[k];Object.assign(members,m||{});renderMembers();renderEls();draw();};
@@ -466,38 +482,41 @@ function roomFromHash(){const h=decodeURIComponent(location.hash.slice(1));retur
 /* ===== 仕掛けの板 ===== */
 let useSet=new Set(),roomCode='',placing=null,delArm=0;
 const saveUse=()=>ls.set('nb-use-'+roomCode,JSON.stringify([...useSet]));
-function pushEl(id){const el=els.get(id);if(!el)return;const v={};for(const k of['u','c','kind','sub','x','y','a','d','al','n','share','t'])if(el[k]!==undefined)v[k]=el[k];net.putEl(id,v);}
-function setPlacing(p){placing=p;$('#placeNote').hidden=!p;$('#supSeg').hidden=true;cv.style.cursor=p?'copy':'';}
+function pushEl(id,src){const el=src||els.get(id);if(!el)return;const v={};for(const k of['u','c','kind','sub','x','y','a','d','al','n','share','t'])if(el[k]!==undefined)v[k]=el[k];net.putEl(id,v);}
+function setPlacing(p){placing=p;$('#placeNote').hidden=!p;$('#supSeg').hidden=true;if(p){if(draft&&draft.isNew)closeEdit();setTool('axis');}else setTool(tool);}
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;if(k==='sup'){$('#supSeg').hidden=!$('#supSeg').hidden;return;}setPlacing({kind:k});});
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>setPlacing({kind:'sup',sub:b.dataset.sub}));
 $('#placeCancel').onclick=()=>setPlacing(null);
 function renderEls(){
-  const list=[...els.values()].sort((a,b)=>(a.t||0)-(b.t||0));
+  const list=[...els.values()].filter(e=>!(draft&&draft.isNew&&e._id===draft.id)).sort((a,b)=>(a.t||0)-(b.t||0));if(draft&&draft.isNew)list.push({...draft.el,_new:true});
   for(const id of[...useSet]){const el=els.get(id);if(el&&!canUse(el))useSet.delete(id);}
   $('#elList').innerHTML=list.map(el=>{const m=members[el.u],who=el.u===UID?'あなた':(m?m.n:'不在の人'),ok=canUse(el);
+    if(el._new)return`<li data-id="${el._id}" class="sel"><input type="checkbox" disabled aria-label="設定後に使えます"><i style="background:${esc(ME.color)}"></i><span class="nm">${elLabel(el)}（設定中）</span></li>`;
     return`<li data-id="${el._id}" class="${el._id===editId?'sel':''}"><input type="checkbox" data-use ${useSet.has(el._id)&&ok?'checked':''} ${ok?'':'disabled'} aria-label="この仕掛けで描く"><i style="background:${esc((m&&m.c)||el.c||'#999')}"></i><span class="nm">${elLabel(el)}（${esc(who)}）</span><button class="btn mini" type="button" data-edit>${el.u===UID?'設定':'詳しく'}</button></li>`;}).join('');
   $('#elHint').hidden=!list.length;renderEdit();}
 $('#elList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;
   if(e.target.matches('[data-use]')){if(e.target.checked)useSet.add(id);else useSet.delete(id);saveUse();return;}
-  if(e.target.closest('[data-edit]')){editId=editId===id?null:id;delArm=0;renderEls();draw();}};
+  if(e.target.closest('[data-edit]')){if(editId===id&&!(draft&&draft.isNew))closeEdit();else{if(draft&&draft.isNew)draft=null;openEdit(id);}}};
 function numF(lab,key,min,max,step,val){return`<div class="f"><span style="min-width:4.5em">${lab}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><input type="number" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;}
-function renderEdit(){const box=$('#elEdit'),el=editId&&els.get(editId);if(!el){box.hidden=true;box.innerHTML='';return;}box.hidden=false;
-  if(document.activeElement&&box.contains(document.activeElement)&&document.activeElement.type==='number')return; // 入力中は書き換えない
+function renderEdit(valsOnly){const box=$('#elEdit'),el=editId&&getEl(editId);if(!el){box.hidden=true;box.innerHTML='';return;}box.hidden=false;
+  if(valsOnly){box.querySelectorAll('[data-k]').forEach(o=>{if(o!==document.activeElement)o.value=el[o.dataset.k];});return;}
   const mine=el.u===UID,m=members[el.u];let f='';
   if(el.kind==='mir')f+=numF('軸の向き','a',0,359,1,el.a);
   if(el.kind==='rot')f+=numF('像の数','n',2,12,1,el.n);
   if(el.kind==='gli'||el.sub==='gli')f+=numF('軸の向き','a',0,359,1,el.a)+numF('ずらす量','d',20,2000,1,el.d)+numF('像の数','n',2,24,1,el.n);
   if(el.sub==='tra')f+=numF('向き','a',0,359,1,el.a)+numF('距離','d',20,2000,1,el.d)+numF('像の数','n',2,24,1,el.n);
   if(el.sub==='rot')f+=numF('回す角度','al',1,359,1,el.al)+numF('像の数','n',2,24,1,el.n);
-  box.innerHTML=`<h4>${elLabel(el)}</h4>`+(mine?f+`<label class="chk"><input type="checkbox" id="elShare" ${el.share?'checked':''}>他の人もこの仕掛けで描ける</label>
-    <p class="note">紙の上の白い丸をドラッグすると位置を、もう一つの丸で向きや量を変えられます。</p>
-    <div class="seg"><button class="btn mini" type="button" id="elDel">${delArm?'もう一度押すと消えます':'この仕掛けを消す'}</button><button class="btn mini" type="button" id="elClose">閉じる</button></div>`
+  const isNew=draft&&draft.isNew;
+  box.innerHTML=`<h4>${elLabel(el)}${isNew?'（新しく置く）':''}</h4>`+(mine?f+`<label class="chk"><input type="checkbox" id="elShare" ${el.share?'checked':''}>他の人もこの仕掛けで描ける</label>
+    <p class="note">軸モードで、紙の上の白い丸をドラッグすると位置を、もう一つの丸で向きや量を変えられます。「設定する」を押すまでは、あなたの画面だけの仮の姿です。</p>
+    <div class="seg"><button class="btn mini primary" type="button" id="elOk">設定する</button><button class="btn mini" type="button" id="elClose">やめる</button>${isNew?'':`<button class="btn mini" type="button" id="elDel">${delArm?'もう一度押すと消えます':'この仕掛けを消す'}</button>`}</div>`
     :`<p class="note">持ち主：${esc(m?m.n:'不在の人')}。${el.share?'この仕掛けで描けます。':'持ち主だけが描ける設定です。'}動かせるのは持ち主だけです。</p><div class="seg"><button class="btn mini" type="button" id="elClose">閉じる</button></div>`);
-  box.querySelectorAll('[data-k]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.k;let v=+inp.value;if(isNaN(v))return;v=Math.max(+inp.min,Math.min(+inp.max,v));el[k]=v;el._imgs=null;
-    box.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==inp)o.value=v;});draw();clearTimeout(renderEdit.t);renderEdit.t=setTimeout(()=>{pushEl(editId);},150);});
-  const sh=$('#elShare');if(sh)sh.onchange=()=>{el.share=sh.checked;pushEl(editId);};
-  $('#elClose').onclick=()=>{editId=null;renderEls();draw();};
-  const del=$('#elDel');if(del)del.onclick=()=>{if(!delArm){delArm=Date.now();renderEdit();setTimeout(()=>{delArm=0;renderEdit();},3500);return;}net.delEl(editId);useSet.delete(editId);saveUse();editId=null;delArm=0;renderEls();draw();};}
+  box.querySelectorAll('[data-k]').forEach(inp=>inp.oninput=()=>{if(!mine)return;const k=inp.dataset.k;let v=+inp.value;if(isNaN(v))return;v=Math.max(+inp.min,Math.min(+inp.max,v));el[k]=v;el._imgs=null;
+    box.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==inp)o.value=v;});box.querySelector('h4').textContent=elLabel(el)+(isNew?'（新しく置く）':'');const nm=document.querySelector(`#elList li[data-id="${editId}"] .nm`);if(nm&&isNew)nm.textContent=elLabel(el)+'（設定中）';draw();});
+  const sh=$('#elShare');if(sh)sh.onchange=()=>{el.share=sh.checked;};
+  const ok=$('#elOk');if(ok)ok.onclick=()=>{const id=editId,nw=isNew;el.t=el.t||Date.now();els.set(id,{...el,_imgs:null});pushEl(id,el);if(nw){useSet.add(id);saveUse();}toast(nw?'仕掛けを置きました':'設定しました');closeEdit();};
+  $('#elClose').onclick=()=>closeEdit();
+  const del=$('#elDel');if(del)del.onclick=()=>{if(!delArm){delArm=Date.now();renderEdit();setTimeout(()=>{delArm=0;renderEdit();},3500);return;}net.delEl(editId);useSet.delete(editId);saveUse();closeEdit();};}
 $('#showSym').checked=V_sym;$('#showSym').onchange=e=>{V_sym=e.target.checked;ls.set('nb-sym',V_sym?'1':'0');draw();};
 $('#coset').checked=V_coset;$('#coset').onchange=e=>{V_coset=e.target.checked;ls.set('nb-coset',V_coset?'1':'0');draw();};
 
@@ -508,8 +527,8 @@ $('#mkRoom').onclick=()=>{if(needName())return;location.hash=rid(10);};
 $('#joinBtn').onclick=()=>{if(needName())return;const c=$('#codeIn').value.trim().toLowerCase();if(!/^[a-z0-9]{6,32}$/.test(c)){toast('合言葉は英数字6文字以上です');return;}if(location.hash.slice(1)===c)enterRoom(c);else location.hash=c;};
 addEventListener('hashchange',()=>location.reload());
 $('#shareBtn').onclick=async()=>{const u=location.href;try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました');}catch(_){prompt('このリンクを送ってください',u);}};
-const setTool=t=>{tool=t;$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':'crosshair';if(t!=='era'){eraHint=null;draw();}};
-$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
+const setTool=t=>{tool=t;$('#tAxis').setAttribute('aria-pressed',t==='axis');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':t==='axis'?(placing?'copy':'default'):'crosshair';if(t!=='era'){eraHint=null;draw();}};
+$('#tAxis').onclick=()=>setTool('axis');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
 $('#undoBtn').onclick=undo;
 $('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
 $('#colors').innerHTML=INK.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');
@@ -528,9 +547,9 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return;}
   if(e.key===' '){spaceDown=true;cv.style.cursor='grab';e.preventDefault();}
   else if(e.key==='Tab'){e.preventDefault();$('#bareBtn').click();}
-  else if(e.key==='p')setTool('pen');else if(e.key==='e')setTool('era');else if(e.key==='h')setTool('hand');
+  else if(e.key==='a')setTool('axis');else if(e.key==='p')setTool('pen');else if(e.key==='e')setTool('era');else if(e.key==='h')setTool('hand');
   else if(e.key==='0')fitView();
-  else if(e.key==='Escape'){setPlacing(null);}});
+  else if(e.key==='Escape'){setPlacing(null);if(draft)closeEdit();}});
 addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;setTool(tool);}});
 addEventListener('resize',()=>{if(net)resize();});
 
