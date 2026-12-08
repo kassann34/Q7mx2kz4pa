@@ -56,6 +56,10 @@ input[type=text]{font:inherit;border:1px solid var(--line);background:var(--surf
 .topbar .code{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;margin:0 4px}
 .dot.off{background:var(--warn)}
+.mdot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:1.5px solid var(--surface)}
+.qpop{left:calc(10px + var(--safe-l));bottom:calc(64px + var(--safe-b));width:min(300px,calc(100vw - 20px));padding:12px;display:flex;flex-direction:column;gap:10px;z-index:6}
+.qsz{min-width:52px;gap:6px;padding:0 8px}
+.qsz i{display:block;border-radius:50%;flex:none}
 .tools{top:calc(68px + var(--safe-t));left:calc(10px + var(--safe-l));width:min(284px,calc(100vw - 20px));display:flex;flex-direction:column;max-height:calc(100vh - 80px - var(--safe-t) - var(--safe-b));overflow:auto}
 .ph{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;cursor:pointer;font-size:12px;font-family:var(--f-mono);letter-spacing:.06em;color:var(--muted)}
 .ph .chev{margin-left:auto;transition:transform .15s}
@@ -69,7 +73,7 @@ input[type=text]{font:inherit;border:1px solid var(--line);background:var(--surf
 .mixrow input[type=range]{-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;background:#ccc;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
 .mixrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.3);cursor:pointer}
 .mixrow input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:1.5px solid rgba(0,0,0,.45)}
-#mA{background-image:linear-gradient(90deg,transparent,#555),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%)!important;background-size:100% 100%,8px 8px,8px 8px!important;background-position:0 0,0 0,4px 4px!important}
+#mAx{background-image:linear-gradient(90deg,transparent,#555),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%)!important;background-size:100% 100%,8px 8px,8px 8px!important;background-position:0 0,0 0,4px 4px!important}
 .mixprev{width:30px;height:30px;border-radius:8px;flex:none;box-shadow:0 0 0 1px var(--line);background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%);background-size:8px 8px;background-position:0 0,4px 4px;position:relative;overflow:hidden}
 .mixprev i{position:absolute;inset:0}
 .colors .sw{width:100%;height:auto;aspect-ratio:1;border-width:1px;border-radius:5px}
@@ -168,6 +172,7 @@ body.rec .rpbar{opacity:.25;pointer-events:none}
   <span class="code" id="codeLbl"></span>
   <button class="btn ib" id="playBtn" type="button" title="描く過程を再生（タイムラプス）" aria-label="描く過程を再生"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M8.3 6.8l5 3.2-5 3.2z" fill="currentColor"/></svg></button>
   <button class="btn ib" id="helpBtn" type="button" title="使い方" aria-label="使い方"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.8a2.3 2.3 0 114 1.6c-.9.6-1.8 1-1.8 2.2"/><circle cx="10" cy="14.2" r=".6" fill="currentColor"/></svg></button>
+  <button class="btn ib" id="menuBtn" type="button" title="メニュー（参加者・仕掛け・レイヤー・紙・チャット）" aria-label="メニュー" aria-expanded="false" style="position:relative"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h12"/></svg><span class="mdot" id="menuDot" hidden></span></button>
   <button class="btn" id="shareBtn" type="button" title="招待リンクをコピー"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 12l4-4"/><path d="M9 5.5l1.5-1.5a3 3 0 014.2 4.2L13 9.8"/><path d="M11 14.5L9.5 16a3 3 0 01-4.2-4.2L7 10.2"/></svg>招待リンク</button>
 </div>
 
@@ -186,6 +191,7 @@ body.rec .rpbar{opacity:.25;pointer-events:none}
       <button class="btn ib" id="tShape" aria-pressed="false" type="button" title="図形（G）" aria-label="図形"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4"/><rect x="9" y="9" width="8" height="8"/></svg></button>
       <button class="btn ib" id="tDot" aria-pressed="false" type="button" title="ドット：方眼のマスを塗る（D）" aria-label="ドット"><svg viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/><rect x="11" y="3" width="6" height="6" opacity=".35"/></svg></button>
       <button class="btn ib" id="tFill" aria-pressed="false" type="button" title="塗りつぶし：囲まれた所をタップ（F）" aria-label="塗りつぶし"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M9 3l7 7-6 6-7-7z"/><path d="M3 9h13"/><path d="M17 13c0 1.5-1 2.5-1 3.3a1 1 0 002 0c0-.8-1-1.8-1-3.3z" fill="currentColor"/></svg></button>
+      <button class="btn ib" id="tPick" aria-pressed="false" type="button" title="スポイト：紙の上の色を拾う（I）" aria-label="スポイト"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3-2 2-3-3z"/><path d="M11.5 5.5L4 13v3h3l7.5-7.5"/></svg></button>
       <button class="btn ib" id="tText" aria-pressed="false" type="button" title="見本の字（自分だけ・T）" aria-label="見本の字"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h12M10 5v11"/></svg></button>
     </div>
     <div class="seg" id="fillSeg" hidden><span class="note" style="align-self:center">すき間を閉じる</span><button class="btn mini" type="button" data-gap="0">なし</button><button class="btn mini" type="button" data-gap="3">小</button><button class="btn mini" type="button" data-gap="7">大</button></div>
@@ -198,14 +204,14 @@ body.rec .rpbar{opacity:.25;pointer-events:none}
     </div>
     <div class="seg"><button class="btn mini" type="button" data-layer="ink" aria-pressed="true">清書</button><button class="btn mini" type="button" data-layer="sketch" aria-pressed="false">下書き（自分だけ）</button></div>
     <label class="chk" id="skCopyRow" hidden><input type="checkbox" id="skCopy">下書きも仕掛けで複製する</label>
-    <label class="rng" title="太さ">太さ<input type="range" id="size" min="2" max="80" value="14"><span id="sizeV" style="font-family:var(--f-mono);font-size:12px;min-width:2ch">14</span></label>
+    <label class="rng" title="太さ"><span id="sizeLab" style="min-width:5.5em">ペンの太さ</span><input type="range" id="size" min="2" max="80" value="14"><span id="sizeV" style="font-family:var(--f-mono);font-size:12px;min-width:2ch">14</span></label>
+    <label class="rng" title="濃さ（不透明度）"><span style="min-width:5.5em">ペンの濃さ</span><input type="range" id="op" min="5" max="100" value="100"><span id="opV" style="font-family:var(--f-mono);font-size:12px;min-width:3ch">100</span></label>
     <div class="colors" id="colors"></div>
     <div class="row" style="gap:6px"><button class="pick" type="button" id="mixBtn" title="色を細かく作る" aria-label="色を細かく作る" aria-expanded="false"><span>＋</span></button><div class="seg" id="recent" style="gap:4px"></div></div>
     <div class="mixer" id="mixer" hidden>
       <div class="mixrow"><span>色相</span><input type="range" id="mH" min="0" max="359" step="1" class="hue"></div>
       <div class="mixrow"><span>鮮やかさ</span><input type="range" id="mS" min="0" max="100" step="1"></div>
       <div class="mixrow"><span>明るさ</span><input type="range" id="mL" min="0" max="100" step="1"></div>
-      <div class="mixrow"><span>不透明度</span><input type="range" id="mA" min="5" max="100" step="1"></div>
       <div class="row" style="gap:8px"><span class="mixprev" id="mPrev"></span><input type="text" id="mHex" maxlength="9" spellcheck="false" style="min-height:30px;padding:3px 8px;font-family:var(--f-mono);font-size:13px;flex:1;min-width:0"><button class="btn mini primary" type="button" id="mKeep">覚えておく</button></div>
     </div>
     <label class="chk"><input type="checkbox" id="grid">方眼</label>
@@ -289,9 +295,16 @@ body.rec .rpbar{opacity:.25;pointer-events:none}
 </div>
 <div class="float qbar" id="qbar" hidden>
   <div class="qgrp" id="qTools"></div><span class="qsep"></span>
-  <div class="qgrp" id="qColors"></div><span class="qsep"></span>
+  <div class="qgrp" id="qColors"></div>
+  <button class="btn qb qsz" type="button" id="qSz" title="太さ・濃さ" aria-label="太さ・濃さ"><i id="qSzDot"></i><span id="qSzN" style="font-family:var(--f-mono);font-size:12px"></span></button>
+  <button class="btn ib qb" type="button" id="qSet" title="詳しい設定（色・方眼・下書きなど）" aria-label="詳しい設定"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></button>
+  <span class="qsep"></span>
   <button class="btn ib qb" type="button" id="qUndo" title="戻す" aria-label="戻す"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3.5 8.5 7 12"/><path d="M4 8.5h7.5a4 4 0 010 8H9"/></svg></button>
   <span class="qsep" id="qWcSep"></span><div class="qgrp" id="qWc"></div>
+</div>
+<div class="float qpop" id="qPop" hidden>
+  <label class="rng"><span id="qpSizeLab" style="min-width:6.5em">ペンの太さ</span><input type="range" id="qpSize" min="2" max="80"><span id="qpSizeV" style="font-family:var(--f-mono);font-size:12px;min-width:3ch"></span></label>
+  <label class="rng" id="qpOpRow"><span style="min-width:6.5em">ペンの濃さ</span><input type="range" id="qpOp" min="5" max="100"><span id="qpOpV" style="font-family:var(--f-mono);font-size:12px;min-width:3ch"></span></label>
 </div>
 <div class="float selbar" id="selBar" hidden>
   <span class="note" id="selCount"></span>
@@ -602,7 +615,7 @@ let V_sym=ls.get('nb-sym','1')==='1',V_coset=ls.get('nb-coset','0')==='1',editId
 // 設定中の仕掛け（「設定する」を押すまで自分の画面だけ）
 let draft=null; // {id, el, isNew}
 const getEl=id=>draft&&draft.id===id?draft.el:els.get(id);
-function openEdit(id){const el=els.get(id);editId=id;delArm=0;draft=canEdit(el)?{id,el:{...el,_imgs:null},isNew:false}:null;renderEls();draw();}
+function openEdit(id){if(!uiOpen.rcol)setUI('rcol',true);$('#elp').classList.remove('closed');const el=els.get(id);editId=id;delArm=0;draft=canEdit(el)?{id,el:{...el,_imgs:null},isNew:false}:null;renderEls();draw();}
 function closeEdit(){editId=null;draft=null;delArm=0;renderEls();draw();}
 function drawFrame(f,px){const ox=f.ox||0,oy=f.oy||0,m=members[f.u],col=(m&&m.c)||'#5B6072';
   ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2*px;ctx.setLineDash([4*px,4*px]);ctx.strokeRect(f.x0+ox,f.y0+oy,f.x1-f.x0,f.y1-f.y0);ctx.setLineDash([]);
@@ -739,7 +752,7 @@ function undo(){const op=undoStack.pop();if(!op){toast('戻せる操作があり
 
 /* ===== 消しゴム：自分の線の、なぞった部分だけを消す ===== */
 const hitCtx=document.createElement('canvas').getContext('2d');
-const eraR=()=>Math.max(6,+$('#size').value*1.2);
+const eraR=()=>Math.max(4,eraSize);
 function dist2Seg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a[0]+t*dx-p[0],y=a[1]+t*dy-p[1];return x*x+y*y;}
 function densify(pts,step){if(pts.length<2)return pts.map(q=>q.slice());const out=[pts[0].slice()];
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/step);for(let k=1;k<=n;k++)out.push([Math.round(a[0]+(b[0]-a[0])*k/n),Math.round(a[1]+(b[1]-a[1])*k/n)]);}return out;}
@@ -763,7 +776,7 @@ function eraseEnd(){if(!erasing)return;const{orig,made,L}=erasing;erasing=null;i
   undoStack.push({L,add:[...made],del:[...orig].map(([k,v])=>({k,v}))});}
 
 /* ===== 入力 ===== */
-let frameDrag=null;
+let frameDrag=null,prevTool='pen';
 let net=null,tool='pen',cur=null,penSeen=false,eraHint=null,lastCur=0,spaceDown=false;
 const ptrs=new Map();let gest=null,panDrag=null;
 function clampP(p){return[Math.round(Math.max(paper.x0,Math.min(paper.x1,p[0]))),Math.round(Math.max(paper.y0,Math.min(paper.y1,p[1])))];}
@@ -781,6 +794,8 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
     panDrag=null;startGesture();return;}
   if(touchPans||tool==='hand'||e.button===1||spaceDown||(e.pointerType==='mouse'&&e.button!==0)){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   if(cur)return;
+  if(tool==='pick'){render();const x=Math.round(e.clientX*DPR),y=Math.round(e.clientY*DPR),d=mainCtx.getImageData(Math.max(0,Math.min(cv.width-1,x)),Math.max(0,Math.min(cv.height-1,y)),1,1).data;
+    const c='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');setOp(100);setColor(c);toast('色を拾いました');return;}
   if(RP){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty};return;}
   const p=clampP(toW(e.clientX,e.clientY));
   if(tool==='axis'){
@@ -802,7 +817,7 @@ cv.addEventListener('pointerdown',e=>{if(!net)return;cv.setPointerCapture(e.poin
   if(tool==='sel'){if(selKeys.size){const bb=selBB();if(bb&&p[0]>=bb[0]-12/V.s&&p[0]<=bb[2]+12/V.s&&p[1]>=bb[1]-12/V.s&&p[1]<=bb[3]+12/V.s){selBegin();cur={kind:'selmove',id:e.pointerId,w0:p};return;}}
     clearSel();selRect={a:p,b:p};cur={kind:'selrect',id:e.pointerId};draw();return;}
   if(layer==='ink'&&lyView(curLy).hidden&&tool!=='sel'){toast('このレイヤーは隠しています。表示してから描いてください');return;}
-  const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:ME.color,w:+$('#size').value,ly:layer==='ink'&&curLy!=='base'?curLy:undefined,t:Date.now(),els:use.length?use:undefined};
+  const Lr=LY(),use=(layer==='ink'||skCopy)?[...useSet].filter(id=>canUse(els.get(id))):[],base={u:UID,c:inkColor(),w:penSize,ly:layer==='ink'&&curLy!=='base'?curLy:undefined,t:Date.now(),els:use.length?use:undefined};
   if(tool==='dot'){const xf=layer==='ink'?writeXform(use):null;if(xf&&xf.ground){base.g=1;base.els=undefined;}cur={kind:'dot',id:e.pointerId,L:Lr,base,cells:new Set(),keys:[],last:p,wm:xf&&xf.m};paintCell(p);draw();return;}
   const xf=layer==='ink'?writeXform(use):null;if(xf&&xf.ground){base.g=1;base.els=undefined;}
   if(tool==='fill'){cur={wm:xf&&xf.m};const r=floodFill(p,Lr,base);cur=null;if(r)undoStack.push({L:Lr,add:[r],del:[]});draw();return;}
@@ -864,7 +879,7 @@ let gs=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();gs=V.s;});
 
 /* ===== 部屋に入る ===== */
 function enterRoom(code){
-  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#tools','#rcol','#viewbar','#qbar'])$(id).hidden=false;renderQbar();if(ls.get('nb-tut','0')!=='1')setTimeout(()=>tutShow(0),800);
+  $('#lobby').hidden=true;for(const id of['#cv','#topbar','#viewbar','#qbar'])$(id).hidden=false;applyUI();renderQbar();syncSize();if(ls.get('nb-tut','0')!=='1')setTimeout(()=>tutShow(0),800);
   $('#codeLbl').textContent=code;document.title='ンビチャ・'+code;
   net=makeNet(code);
   net.h.stroke=(k,v)=>{if(cur&&cur.kind==='pen'&&k===cur.k)return;if(erasing&&(erasing.orig.has(k)||erasing.made.has(k)))return;strokes.set(k,prep({...v,h:decH(v),p:dec(v.p)}));draw();};
@@ -1064,11 +1079,11 @@ $('#rpRec').onclick=()=>{if(!RP||rec)return;if(!cv.captureStream||!window.MediaR
 /* ===== 使い方 ===== */
 const TUT=[
   {t:'ンビチャへようこそ',b:'<p>みんなで同じ紙に描く、アンビグラムのお絵描き部屋です。上の「招待リンク」を友人に送ると、同じ部屋に入れます。</p>',el:'#shareBtn'},
-  {t:'描く',b:'<p>左下の帯で道具を選んで描きます。指2本で拡大・移動。iPad でペンを使うと、指は紙を動かすだけになります。</p><ul><li>ペン・消しゴム（自分の線だけ消える）・塗りつぶし・ドット・図形・範囲選択</li></ul>',el:'#qbar'},
-  {t:'対称の仕掛け',b:'<p>右の板の「＋回転」「＋鏡像」などを押して紙をタップすると、仕掛けが置けます。位置や数を調整して「設定する」。</p><p>チェックを入れた仕掛けで描くと、線がその場で複製されます。</p>',el:'#elp'},
+  {t:'描く',b:'<p>左下の帯で道具と色を選んで描きます。指2本で拡大・移動。iPad でペンを使うと、指は紙を動かすだけになります。</p><ul><li>ペン・消しゴム（自分の線だけ消える）・塗りつぶし・スポイト・ドット・図形・範囲選択</li><li>●の数字で太さと濃さ、歯車で細かい色や方眼の設定</li></ul>',el:'#qbar'},
+  {t:'対称の仕掛け',b:'<p>右上の「≡」でメニューを開き、「＋回転」「＋鏡像」などを押して紙をタップすると、仕掛けが置けます。位置や数を調整して「設定する」。</p><p>チェックを入れた仕掛けで描くと、線がその場で複製されます。</p>',el:'#menuBtn'},
   {t:'描き込むコピーを選ぶ',b:'<p>帯の丸いボタン（「原本/4」など）を押すたびに、どのコピーの位置に描くかが切り替わります。図地反転では「出す側」に描くと白抜きになります。</p>',el:'#qbar'},
-  {t:'敷詰・図地反転・固定枠',b:'<ul><li>敷詰：フリーズ7種・文様17種を枠の中に</li><li>図地反転：範囲の図と地を入れ替えて別の場所に</li><li>固定枠：作り終えた作品を、仕掛けを動かしても崩れないように</li></ul>',el:'#elp'},
-  {t:'みんなで使う',b:'<p>チャット、レイヤー、紙を広げる多数決は右側の板にあります。他の人の仕掛けを動かしたいときは「動かしたいと頼む」で持ち主に承認をもらいます。</p>',el:'#rcol'},
+  {t:'敷詰・図地反転・固定枠',b:'<ul><li>敷詰：フリーズ7種・文様17種を枠の中に</li><li>図地反転：範囲の図と地を入れ替えて別の場所に</li><li>固定枠：作り終えた作品を、仕掛けを動かしても崩れないように</li></ul>',el:'#menuBtn'},
+  {t:'みんなで使う',b:'<p>チャット、レイヤー、紙を広げる多数決も「≡」のメニューにあります。チャットが届くと「≡」に赤い印が付きます。他の人の仕掛けを動かしたいときは「動かしたいと頼む」で持ち主に承認をもらいます。</p>',el:'#menuBtn'},
   {t:'振り返る',b:'<p>上の再生ボタンで、部屋全体の描く過程をタイムラプスで見られます。「動画で保存」で書き出せます。</p><p>この使い方は、上の「？」でいつでも見られます。</p>',el:'#playBtn'}];
 let tutI=0;
 function tutShow(i){tutI=Math.max(0,Math.min(TUT.length-1,i));const st=TUT[tutI];$('#tut').hidden=false;$('#tutStep').textContent=`${tutI+1} / ${TUT.length}`;$('#tutTitle').textContent=st.t;$('#tutBody').innerHTML=st.b;
@@ -1089,7 +1104,8 @@ function addChat(k,v){if(!v||chatMsgs.some(m=>m.k===k))return;chatMsgs.push({k,.
   const log=$('#chatLog'),atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-8;
   log.innerHTML=chatMsgs.map(m=>m.sys?`<div class="sys">${esc(m.txt)}</div>`:`<div class="m"><b style="color:${esc(m.c||'#555')}">${esc(m.n||'名無し')}</b>${esc(m.txt)}</div>`).join('');
   if(atEnd||v.u===UID)log.scrollTop=log.scrollHeight;
-  if($('#chatP').classList.contains('closed')&&v.u!==UID&&Date.now()-(v.t||0)<60000){unread++;$('#unread').textContent=unread;$('#unread').hidden=false;}}
+  if($('#chatP').classList.contains('closed')&&v.u!==UID&&Date.now()-(v.t||0)<60000){unread++;$('#unread').textContent=unread;$('#unread').hidden=false;}
+  if(v.u!==UID&&Date.now()-(v.t||0)<60000&&!uiOpen.rcol){unread=unread||1;$('#menuDot').hidden=false;}}
 $('#chatForm').onsubmit=e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;net.say({u:UID,n:ME.name||'名無し',c:ME.color,txt:t});$('#chatIn').value='';};
 const sysSay=txt=>net.say({u:UID,sys:1,txt});
 
@@ -1124,7 +1140,7 @@ $('#reqCards').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;con
   if(e.target.closest('[data-ok]')||e.target.closest('[data-ng]'))net.delC('reqs',r._id);};
 
 /* ===== 下の帯：道具・色・描き込むコピーをワンタップで ===== */
-const QT=[['pen','#tPen'],['era','#tEra'],['fill','#tFill'],['dot','#tDot'],['shape','#tShape'],['sel','#tSel'],['axis','#tAxis'],['hand','#tHand']];
+const QT=[['pen','#tPen'],['era','#tEra'],['fill','#tFill'],['pick','#tPick'],['dot','#tDot'],['shape','#tShape'],['sel','#tSel'],['axis','#tAxis'],['hand','#tHand']];
 let usedColors=[];try{usedColors=JSON.parse(ls.get('nb-used','[]'))||[];}catch(_){usedColors=[];}
 function renderQbar(){if(!$('#qTools').children.length){$('#qTools').innerHTML=QT.map(([t,src])=>`<button class="btn ib qb" type="button" data-qt="${t}" title="${$(src).title}" aria-label="${$(src).getAttribute('aria-label')}">${$(src).innerHTML}</button>`).join('');}
   document.querySelectorAll('[data-qt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.qt===tool));
@@ -1142,6 +1158,14 @@ $('#qbar').onclick=e=>{const t=e.target.closest('[data-qt]');if(t){setTool(t.dat
     else{const n=copyCount(el);wcMap[id]=((wcMap[id]|0)+1)%n;toast(`${elLabel(el)}：${wcMap[id]?`${wcMap[id]+1}つ目`:'原本'}に描きます`);}
     saveWc();renderEls();draw();}};
 $('#qUndo').onclick=()=>undo();
+$('#qSz').onclick=()=>{$('#qPop').hidden=!$('#qPop').hidden;syncSize();};
+$('#qpSize').oninput=e=>setSize(+e.target.value);$('#qpOp').oninput=e=>setOp(+e.target.value);
+cv.addEventListener('pointerdown',()=>{if(!$('#qPop').hidden)$('#qPop').hidden=true;},true);
+// 道具の板（詳しい設定）と右の板（メニュー）は、ふだんは閉じておく
+let uiOpen={tools:false,rcol:false};try{uiOpen={...uiOpen,...JSON.parse(ls.get('nb-ui','{}'))};}catch(_){}
+function applyUI(){$('#tools').hidden=!uiOpen.tools;$('#rcol').hidden=!uiOpen.rcol;$('#menuBtn').setAttribute('aria-expanded',uiOpen.rcol);$('#qSet').setAttribute('aria-pressed',uiOpen.tools);$('#menuBtn').setAttribute('aria-pressed',uiOpen.rcol);if(uiOpen.rcol&&!$('#chatP').classList.contains('closed')){unread=0;$('#unread').hidden=true;}$('#menuDot').hidden=!(unread&&( !uiOpen.rcol||$('#chatP').classList.contains('closed')));}
+function setUI(k,v){uiOpen[k]=v;ls.set('nb-ui',JSON.stringify(uiOpen));applyUI();}
+$('#qSet').onclick=()=>setUI('tools',!uiOpen.tools);$('#menuBtn').onclick=()=>setUI('rcol',!uiOpen.rcol);
 
 /* ===== どのコピーに描き込むか（自分だけ） ===== */
 let wcMap={},invWrite=null; // wcMap[仕掛け]=像の番号（0 は原本）、invWrite=出す側に描く図地反転
@@ -1231,31 +1255,39 @@ $('#mkRoom').onclick=()=>{if(needName())return;location.hash=rid(10);};
 $('#joinBtn').onclick=()=>{if(needName())return;const c=$('#codeIn').value.trim().toLowerCase();if(!/^[a-z0-9]{6,32}$/.test(c)){toast('合言葉は英数字6文字以上です');return;}if(location.hash.slice(1)===c)enterRoom(c);else location.hash=c;};
 addEventListener('hashchange',()=>location.reload());
 $('#shareBtn').onclick=async()=>{const u=location.href;try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました');}catch(_){prompt('このリンクを送ってください',u);}};
-const setTool=t=>{if(t!=='sel')clearSel();tool=t;setTimeout(renderQbar,0);for(const[id,k]of[['#tSel','sel'],['#tShape','shape'],['#tDot','dot'],['#tText','text'],['#tFill','fill']])$(id).setAttribute('aria-pressed',t===k);$('#fillSeg').hidden=t!=='fill';$('#shapeSeg').hidden=t!=='shape';$('#textBox').hidden=t!=='text';$('#tAxis').setAttribute('aria-pressed',t==='axis');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':t==='axis'?(placing?'copy':'default'):'crosshair';if(t!=='era'){eraHint=null;draw();}};
-$('#tAxis').onclick=()=>setTool('axis');$('#tSel').onclick=()=>setTool('sel');$('#tShape').onclick=()=>setTool('shape');$('#tDot').onclick=()=>{setTool('dot');if(!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');draw();}};$('#tText').onclick=()=>setTool('text');$('#tFill').onclick=()=>setTool('fill');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
+const setTool=t=>{if(t!=='sel')clearSel();if(t!=='pick')prevTool=t;tool=t;setTimeout(()=>{renderQbar();syncSize();},0);for(const[id,k]of[['#tSel','sel'],['#tShape','shape'],['#tDot','dot'],['#tText','text'],['#tFill','fill'],['#tPick','pick']])$(id).setAttribute('aria-pressed',t===k);$('#fillSeg').hidden=t!=='fill';$('#shapeSeg').hidden=t!=='shape';$('#textBox').hidden=t!=='text';$('#tAxis').setAttribute('aria-pressed',t==='axis');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tEra').setAttribute('aria-pressed',t==='era');$('#tHand').setAttribute('aria-pressed',t==='hand');cv.style.cursor=t==='hand'?'grab':t==='era'?'none':t==='axis'?(placing?'copy':'default'):'crosshair';if(t!=='era'){eraHint=null;draw();}};
+$('#tAxis').onclick=()=>setTool('axis');$('#tSel').onclick=()=>setTool('sel');$('#tShape').onclick=()=>setTool('shape');$('#tDot').onclick=()=>{setTool('dot');if(!grid){grid=true;$('#grid').checked=true;ls.set('nb-grid','1');draw();}};$('#tText').onclick=()=>setTool('text');$('#tFill').onclick=()=>setTool('fill');$('#tPick').onclick=()=>setTool('pick');$('#tPen').onclick=()=>setTool('pen');$('#tEra').onclick=()=>setTool('era');$('#tHand').onclick=()=>setTool('hand');
 $('#undoBtn').onclick=undo;
-$('#size').value=ls.get('nb-size','14');$('#sizeV').textContent=$('#size').value;$('#size').oninput=e=>{ls.set('nb-size',e.target.value);$('#sizeV').textContent=e.target.value;};
+// 太さはペンと消しゴムで別々。濃さはペン（図形・ドット・塗り）の不透明度
+let penSize=+ls.get('nb-size','14')||14,eraSize=+ls.get('nb-esize','30')||30,opacity=+ls.get('nb-op','100')||100;
+const inkColor=()=>{const c=ME.color.slice(0,7);return opacity>=100?c:c+Math.round(opacity*2.55).toString(16).padStart(2,'0');};
+function syncSize(){const era=tool==='era';$('#sizeLab').textContent=era?'消しゴムの大きさ':'ペンの太さ';$('#size').max=era?200:80;$('#size').value=era?eraSize:penSize;$('#sizeV').textContent=$('#size').value;$('#op').value=opacity;$('#opV').textContent=opacity;
+  if($('#qSz')){$('#qSzN').textContent=era?eraSize:penSize;$('#qSzDot').style.cssText=`width:${Math.max(4,Math.min(22,(era?eraSize:penSize)/3))}px;height:${Math.max(4,Math.min(22,(era?eraSize:penSize)/3))}px;background:${era?'transparent':inkColor()};border:${era?'1.5px dashed var(--muted)':'0'}`;}
+  if($('#qpSize')){$('#qpSizeLab').textContent=era?'消しゴムの大きさ':'ペンの太さ';$('#qpSize').max=era?200:80;$('#qpSize').value=era?eraSize:penSize;$('#qpSizeV').textContent=era?eraSize:penSize;$('#qpOp').value=opacity;$('#qpOpV').textContent=opacity;$('#qpOpRow').hidden=era;}}
+function setSize(v){v=Math.max(2,Math.min(200,Math.round(v)));if(tool==='era'){eraSize=v;ls.set('nb-esize',v);}else{penSize=v;ls.set('nb-size',v);}syncSize();}
+function setOp(v){opacity=Math.max(5,Math.min(100,Math.round(v)));ls.set('nb-op',opacity);syncSize();}
+$('#size').oninput=e=>setSize(+e.target.value);$('#op').oninput=e=>setOp(+e.target.value);
 // 12の色相 × 4段階（濃・中・淡・ごく淡）＋ 灰色12段階
 const hsl2hex=(h,s2,l)=>{s2/=100;l/=100;const k=n=>(n+h/30)%12,a=s2*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');};
 const PRESET=[];for(const[sat,lit]of[[75,30],[80,48],[85,68],[80,86]])for(let h=0;h<360;h+=30)PRESET.push(hsl2hex(h,sat,lit));
 for(let i=0;i<12;i++){const v=Math.round(20+i*(232/11));PRESET.push('#'+[v,v,v].map(x=>x.toString(16).padStart(2,'0')).join(''));}
 PRESET[48]='#14151B';
 let recent=[];try{recent=JSON.parse(ls.get('nb-recent','[]'))||[];}catch(_){recent=[];}
-function setColor(c){ME.color=c;ls.set('nb-color',c);usedColors=[c,...usedColors.filter(x=>x!==c)].slice(0,8);ls.set('nb-used',JSON.stringify(usedColors));setTimeout(renderQbar,0);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));if(!$('#mixer').hidden)loadMixer(c);if(tool!=='pen'&&tool!=='shape'&&tool!=='dot'&&tool!=='fill')setTool('pen');clearTimeout(setColor.t);setColor.t=setTimeout(()=>net&&net.setMe(),300);}
+function setColor(c){if(/^#[0-9a-f]{8}$/i.test(c)){setOp(parseInt(c.slice(7),16)/2.55);c=c.slice(0,7);}ME.color=c;ls.set('nb-color',c);usedColors=[c,...usedColors.filter(x=>x!==c)].slice(0,8);ls.set('nb-used',JSON.stringify(usedColors));setTimeout(renderQbar,0);document.querySelectorAll('#colors .sw,#recent .sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));if(!$('#mixer').hidden)loadMixer(c);if(tool!=='pen'&&tool!=='shape'&&tool!=='dot'&&tool!=='fill')setTool(tool==='pick'&&prevTool!=='era'?prevTool:'pen');else syncSize();clearTimeout(setColor.t);setColor.t=setTimeout(()=>net&&net.setMe(),300);}
 function renderRecent(){$('#recent').innerHTML=recent.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');}
 $('#colors').innerHTML=PRESET.map(c=>`<button class="sw" type="button" data-c="${c}" style="background:${c}" aria-label="色 ${c}" aria-pressed="${c===ME.color}"></button>`).join('');renderRecent();
 $('#recent').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);};
 // 色づくり：色相・鮮やかさ・明るさ・不透明度
 function hex2hsla(c){const m=/^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c||'');if(!m)return[0,0,0,100];const n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s2=0;
   if(mx!==mn){const d=mx-mn;s2=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return[Math.round(h),Math.round(s2*100),Math.round(l*100),m[2]?Math.round(parseInt(m[2],16)/2.55):100];}
-function loadMixer(c){const[h,s2,l,a]=hex2hsla(c);$('#mH').value=h;$('#mS').value=s2;$('#mL').value=l;$('#mA').value=a;paintMixer(false);}
-function mixColor(){const c=hsl2hex(+$('#mH').value,+$('#mS').value,+$('#mL').value),a=+$('#mA').value;return a>=100?c:c+Math.round(a*2.55).toString(16).padStart(2,'0');}
+function loadMixer(c){const[h,s2,l,a]=hex2hsla(c);$('#mH').value=h;$('#mS').value=s2;$('#mL').value=l;paintMixer(false);}
+function mixColor(){const c=hsl2hex(+$('#mH').value,+$('#mS').value,+$('#mL').value);return c;}
 function paintMixer(apply){const h=+$('#mH').value,s2=+$('#mS').value,l=+$('#mL').value,c=mixColor();
   $('#mH').style.background=`linear-gradient(90deg,${[0,60,120,180,240,300,360].map(x=>hsl2hex(x%360,85,50)).join(',')})`;
   $('#mS').style.background=`linear-gradient(90deg,${hsl2hex(h,0,l)},${hsl2hex(h,100,l)})`;
   $('#mL').style.background=`linear-gradient(90deg,#000,${hsl2hex(h,s2,50)},#fff)`;
   $('#mPrev').innerHTML=`<i style="background:${c}"></i>`;if(document.activeElement!==$('#mHex'))$('#mHex').value=c;if(apply)setColor(c);}
-for(const id of['#mH','#mS','#mL','#mA'])$(id).oninput=()=>paintMixer(true);
+for(const id of['#mH','#mS','#mL'])$(id).oninput=()=>paintMixer(true);
 $('#mHex').onchange=()=>{const v=$('#mHex').value.trim();if(/^#?[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)){const c=v[0]==='#'?v:'#'+v;setColor(c.toLowerCase());loadMixer(c);}else toast('#rrggbb の形で入れてください');};
 $('#mixBtn').onclick=()=>{const m=$('#mixer');m.hidden=!m.hidden;$('#mixBtn').setAttribute('aria-expanded',!m.hidden);if(!m.hidden)loadMixer(ME.color);};
 $('#mKeep').onclick=()=>{const c=ME.color;recent=[c,...recent.filter(x=>x!==c)].slice(0,10);ls.set('nb-recent',JSON.stringify(recent));renderRecent();toast('この色を覚えました');};
@@ -1276,7 +1308,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(!$('#tut'
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return;}
   if(e.key===' '){spaceDown=true;cv.style.cursor='grab';e.preventDefault();}
   else if(e.key==='Tab'){e.preventDefault();$('#bareBtn').click();}
-  else if(e.key==='a')setTool('axis');else if(e.key==='s')setTool('sel');else if(e.key==='g')setTool('shape');else if(e.key==='d')setTool('dot');else if(e.key==='t')setTool('text');else if(e.key==='f')setTool('fill');
+  else if(e.key==='a')setTool('axis');else if(e.key==='s')setTool('sel');else if(e.key==='g')setTool('shape');else if(e.key==='d')setTool('dot');else if(e.key==='t')setTool('text');else if(e.key==='f')setTool('fill');else if(e.key==='i')setTool('pick');
   else if((e.key==='Delete'||e.key==='Backspace')&&selKeys.size)selOp('del');else if(e.key==='p')setTool('pen');else if(e.key==='e')setTool('era');else if(e.key==='h')setTool('hand');
   else if(e.key==='0')fitView();
   else if(e.key==='Escape'){setPlacing(null);if(draft)closeEdit();}});
