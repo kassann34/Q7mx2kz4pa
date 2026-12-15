@@ -147,7 +147,7 @@ const GROUP_HINTS=['C2','C4','D2','D4','p111','p1g1','pm11','p1m1','p112','pmg2'
    GitHub    sakuhin/works.json  [{id, title, date, tags, memo, thumb:'media/…', media:[{k:'img',src}|{k:'vid',src}]}] */
 const works=new Map();let db=null,auth=null,user=null;
 const F={tags:new Set(),mode:'and',sort:'new'};
-function all(){return[...works.values()];}
+function all(){return[...works.values()].filter(w=>!w.hidden);}
 // タグ：保存されたタグに加え、前の形式（型・群）もタグとして扱う
 const tagsOf=w=>[...new Set([...(w.tags||[]),w.type,w.group].filter(Boolean))];
 function shown(){const sel=[...F.tags];
@@ -178,16 +178,16 @@ $('#grid').onclick=e=>{const c=e.target.closest('[data-id]');if(c)openView(c.dat
 let cur=null,mi=0,rot=0,flip=false,fullCache={};
 function openView(id){cur=works.get(id);if(!cur)return;mi=0;rot=0;flip=false;$('#ov').hidden=false;$('#closeBtn').hidden=false;document.body.style.overflow='hidden';drawView();history.replaceState(null,'','#'+encodeURIComponent(id));}
 function closeView(){$('#ov').hidden=true;$('#closeBtn').hidden=true;document.body.style.overflow='';cur=null;history.replaceState(null,'',location.pathname);}
-async function mediaSrc(w,m){if(w.src==='gh')return m.src;if(m.k!=='img')return m.url;const key=w.id+'/'+m.m;if(fullCache[key])return fullCache[key];
+async function mediaSrc(w,m){if(m.src)return m.src;if(w.src==='gh')return m.src;if(m.k!=='img')return m.url;const key=w.id+'/'+m.m;if(fullCache[key])return fullCache[key];
   try{const v=(await db.ref('gallery/media/'+key).once('value')).val();fullCache[key]=v;return v;}catch(_){return w.thumb;}}
 function ytEmbed(url){const m=/(?:youtu\.be\/|v=|shorts\/)([\w-]{6,})/.exec(url||'');return m?`https://www.youtube.com/embed/${m[1]}`:null;}
 async function drawView(){const w=cur;if(!w)return;const ms=w.media||[],m=ms[mi];const st=$('#stage');
   let inner='';
   if(!m)inner=w.thumb?`<img src="${esc(w.thumb)}" alt="">`:'';
-  else if(m.k==='img'){inner=`<img id="vimg" src="${esc(w.src==='gh'?m.src:(fullCache[w.id+'/'+m.m]||w.thumb||''))}" alt="${esc(w.title)}" style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})">`;}
-  else{const src=w.src==='gh'?m.src:m.url,yt=ytEmbed(src);inner=yt?`<iframe src="${esc(yt)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`:(/\.(mp4|webm|mov)(\?|$)/i.test(src)?`<video src="${esc(src)}" controls playsinline loop style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})"></video>`:`<a class="btn" href="${esc(src)}" target="_blank" rel="noopener">動画を開く</a>`);}
+  else if(m.k==='img'){inner=`<img id="vimg" src="${esc(m.src||(fullCache[w.id+'/'+m.m]||w.thumb||''))}" alt="${esc(w.title)}" style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})">`;}
+  else{const src=m.src||m.url,yt=ytEmbed(src);inner=yt?`<iframe src="${esc(yt)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`:(/\.(mp4|webm|mov)(\?|$)/i.test(src)?`<video src="${esc(src)}" controls playsinline loop style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})"></video>`:`<a class="btn" href="${esc(src)}" target="_blank" rel="noopener">動画を開く</a>`);}
   st.innerHTML=inner+(ms.length>1?`<button class="nav l" type="button" data-nav="-1" aria-label="前の画像">‹</button><button class="nav r" type="button" data-nav="1" aria-label="次の画像">›</button><div class="dots">${ms.map((_,i)=>`<i class="${i===mi?'on':''}"></i>`).join('')}</div>`:'');
-  if(m&&m.k==='img'&&w.src!=='gh'&&!fullCache[w.id+'/'+m.m]){const want=mi;mediaSrc(w,m).then(src=>{if(cur===w&&mi===want&&$('#vimg'))$('#vimg').src=src;});}
+  if(m&&m.k==='img'&&!m.src&&w.src!=='gh'&&!fullCache[w.id+'/'+m.m]){const want=mi;mediaSrc(w,m).then(src=>{if(cur===w&&mi===want&&$('#vimg'))$('#vimg').src=src;});}
   const list=shown(),i=list.findIndex(x=>x.id===w.id);
   $('#side').innerHTML=`<h2>${esc(w.title||'（無題）')}</h2>
 
@@ -196,8 +196,7 @@ async function drawView(){const w=cur;if(!w)return;const ms=w.media||[],m=ms[mi]
     ${tagsOf(w).length?`<div class="row">${tagsOf(w).map(t=>`<button class="chip" type="button" data-findtag="${esc(t)}" title="このタグの作品を見る">${esc(t)}</button>`).join('')}</div>`:''}
     ${w.memo?`<div class="memo">${esc(w.memo)}</div>`:''}
     <div class="row" style="margin-top:auto;justify-content:space-between"><span class="row"><button class="btn mini" type="button" data-go="-1" ${i<=0?'disabled':''}>← 前の作品</button><button class="btn mini" type="button" data-go="1" ${i<0||i>=list.length-1?'disabled':''}>次の作品 →</button></span>
-    ${user&&w.src==='fb'?`<button class="btn mini" type="button" id="editBtn">直す</button>`:''}</div>
-    ${w.src==='gh'?'<p class="note">この作品は GitHub に置いてあります（直すときは Claude に頼んでください）。</p>':''}`;
+    ${user?`<button class="btn mini" type="button" id="editBtn">直す</button>`:''}</div>`;
   $('#rotBtn').onclick=()=>{rot+=180;applyTf();};
   $('#flipBtn').onclick=()=>{flip=!flip;applyTf();};
   const eb=$('#editBtn');if(eb)eb.onclick=()=>openEdit(w);}
@@ -214,7 +213,8 @@ async function shrink(file,max,q){const bmp=await createImageBitmap(file),s=Math
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);
   let d=c.toDataURL('image/webp',q);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',q);return d;}
 function openEdit(w){const isNew=!w;w=w||{id:newId(),src:'fb',title:'',tags:[],date:new Date().toISOString().slice(0,10),memo:'',media:[]};
-  ed={id:w.id,isNew,w:{...w,tags:tagsOf(w)},media:(w.media||[]).map(m=>({...m})),thumb:w.thumb||''};
+  const gh=w.gh||(w.src==='gh'?w.id.replace(/^gh-/,''):null);
+  ed={id:w.id,isNew,gh,w:{...w,tags:tagsOf(w)},media:(w.media||[]).map((m,i)=>m.k==='img'&&(m.src||w.src==='gh')?{k:'img',src:m.src,thumb:m.thumb||(i===0&&w.thumb)||m.src}:{...m}),thumb:w.thumb||''};
   cur=w;$('#ov').hidden=false;$('#closeBtn').hidden=false;document.body.style.overflow='hidden';drawEdit();}
 function drawEdit(){const w=ed.w;
   $('#stage').innerHTML=ed.media.length||ed.thumb?`<img src="${esc((ed.media.find(m=>m.k==='img')||{}).thumb||ed.thumb)}" alt="">`:'<p class="note">画像を足すと、ここに出ます</p>';
@@ -225,7 +225,7 @@ function drawEdit(){const w=ed.w;
       <div class="chips" id="fTags">${[...new Set([...w.tags,...allTags().map(x=>x[0]),...TAG_HINTS])].map(t=>`<button class="chip" type="button" data-ft="${esc(t)}" aria-pressed="${w.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="row"><input type="text" id="fNewTag" placeholder="新しいタグ" maxlength="30" style="flex:1;min-width:120px"><button class="btn mini" type="button" id="fAddTag">足す</button></div></div>
     <label>メモ<textarea id="fMemo" maxlength="2000">${esc(w.memo)}</textarea></label>
-    <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）。コピーした画像は貼り付けで、ファイルはこの画面へドラッグでも足せます。</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
+    <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）。コピーした画像は貼り付けで、ファイルはこの画面へドラッグでも足せます。</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||m.src||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
       <div class="row" style="margin-top:6px"><label class="btn mini" style="flex-direction:row;color:var(--fg)">画像を選ぶ<input type="file" id="fFiles" accept="image/*" multiple hidden></label><button class="btn mini" type="button" id="pasteBtn" title="コピーした画像を貼り付ける（Ctrl+V / ⌘V でも可）">貼り付け</button><input type="url" id="fVid" placeholder="動画のリンク（YouTube など）" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface)"><button class="btn mini" type="button" id="addVid">足す</button></div></div>
     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="row"><button class="btn primary" type="button" id="saveBtn">保存する</button><button class="btn" type="button" id="cancelBtn">やめる</button></span>${ed.isNew?'':`<button class="btn danger" type="button" id="delBtn">${ed.delArm?'もう一度押すと消えます':'この作品を消す'}</button>`}</div></div>`;
   const sync=()=>{w.title=$('#fTitle').value;w.date=$('#fDate').value;w.memo=$('#fMemo').value;};
@@ -243,7 +243,7 @@ function drawEdit(){const w=ed.w;
   $('#cancelBtn').onclick=()=>{ed=null;if(cur&&works.has(cur.id))drawView();else closeView();};
   $('#saveBtn').onclick=save;
   const del=$('#delBtn');if(del)del.onclick=async()=>{if(!ed.delArm){ed.delArm=1;drawEdit();setTimeout(()=>{if(ed){ed.delArm=0;drawEdit();}},4000);return;}
-    try{await db.ref('gallery/media/'+ed.id).remove();await db.ref('gallery/works/'+ed.id).remove();toast('消しました');ed=null;closeView();}catch(err){toast('消せませんでした：'+(err.code||err.message));}};}
+    try{await db.ref('gallery/media/'+ed.id).remove();if(ed.gh)await db.ref('gallery/works/'+ed.id).set({gh:ed.gh,hidden:true});else await db.ref('gallery/works/'+ed.id).remove();toast('消しました');ed=null;closeView();}catch(err){toast('消せませんでした：'+(err.code||err.message));}};}
 async function addImages(fs){fs=fs.filter(f=>f&&f.type&&f.type.startsWith('image/'));if(!ed||!fs.length)return;toast(`${fs.length} 枚を軽くしています…`);
   for(const f of fs){try{ed.media.push({k:'img',data:await shrink(f,2000,.9),thumb:await shrink(f,600,.82)});}catch(_){toast('読めない画像がありました');}}drawEdit();toast(`${fs.length} 枚を足しました`);}
 // 追加・直す画面を開いているあいだは、貼り付けとドラッグで画像を足せる
@@ -254,11 +254,12 @@ async function save(){const w=ed.w;
   if(!w.title.trim()){toast('題名を入れてください');return;}
   $('#saveBtn').disabled=true;$('#saveBtn').textContent='保存しています…';
   try{const media=[],keep=new Set();let thumb='';
-    for(const m of ed.media){if(m.k==='vid'){media.push({k:'vid',url:m.url});continue;}
+    for(const m of ed.media){if(m.k==='vid'){media.push({k:'vid',url:m.url||m.src});continue;}
+      if(m.src&&!m.data){media.push({k:'img',src:m.src,t:m.thumb||null});if(!thumb)thumb=m.thumb||m.src;continue;}
       const mid=m.m||newId();if(m.data)await db.ref(`gallery/media/${ed.id}/${mid}`).set(m.data);keep.add(mid);media.push({k:'img',m:mid,...(m.thumb?{t:m.thumb}:{})});if(!thumb)thumb=m.thumb||'';}
     // 小さい画像は表紙だけ作品に持たせる
     const firstImg=ed.media.find(m=>m.k==='img');if(firstImg&&!firstImg.thumb&&ed.thumb)thumb=ed.thumb;
-    const v={title:w.title.trim(),tags:w.tags,date:w.date||'',memo:w.memo||'',thumb,media:media.map(m=>m.k==='img'?{k:'img',m:m.m,t:m.t||null}:m),created:w.created||Date.now(),updated:Date.now()};
+    const v={title:w.title.trim(),tags:w.tags,date:w.date||'',memo:w.memo||'',thumb,media:media.map(m=>m.k==='img'?(m.src?{k:'img',src:m.src,t:m.t||null}:{k:'img',m:m.m,t:m.t||null}):m),...(ed.gh?{gh:ed.gh}:{}),created:w.created||Date.now(),updated:Date.now()};
     await db.ref('gallery/works/'+ed.id).set(v);
     // もう使っていない大きい画像を片づける
     const old=(await db.ref('gallery/media/'+ed.id).once('value')).val()||{};for(const k in old)if(!keep.has(k))await db.ref(`gallery/media/${ed.id}/${k}`).remove();
@@ -267,8 +268,9 @@ async function save(){const w=ed.w;
 $('#addBtn').onclick=()=>openEdit(null);
 
 /* ===== 読み込み ===== */
-function fbWork(id,v){const media=(v.media||[]).map(m=>m.k==='img'?{k:'img',m:m.m,thumb:m.t||null}:m);return{...v,id,src:'fb',media};}
-async function loadGh(){try{const r=await fetch('works.json?'+Date.now(),{cache:'no-store'});const list=await r.json();for(const w of list)works.set('gh-'+w.id,{...w,id:'gh-'+w.id,src:'gh'});render();}catch(_){}}
+function fbWork(id,v){const media=(v.media||[]).map(m=>m.k==='img'?(m.src?{k:'img',src:m.src,thumb:m.t||null}:{k:'img',m:m.m,thumb:m.t||null}):m);return{...v,id,src:'fb',media};}
+let ghList=[];
+async function loadGh(){try{const r=await fetch('works.json?'+Date.now(),{cache:'no-store'});const list=await r.json();ghList=list;for(const w of list){const k='gh-'+w.id;if(!(works.get(k)&&works.get(k).src==='fb'))works.set(k,{...w,id:k,src:'gh'});}render();}catch(_){}}
 const load=src=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ng;document.head.appendChild(s);});
 async function boot(){loadGh();
   try{await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');}
@@ -277,7 +279,7 @@ async function boot(){loadGh();
   const W=db.ref('gallery/works');
   W.on('child_added',s=>{works.set(s.key,fbWork(s.key,s.val()));render();openFromHash();});
   W.on('child_changed',s=>{works.set(s.key,fbWork(s.key,s.val()));render();if(cur&&cur.id===s.key&&!ed){cur=works.get(s.key);drawView();}});
-  W.on('child_removed',s=>{works.delete(s.key);render();});
+  W.on('child_removed',s=>{works.delete(s.key);const g=ghList.find(x=>'gh-'+x.id===s.key);if(g)works.set(s.key,{...g,id:s.key,src:'gh'});render();});
   W.once('value',()=>{render();openFromHash();});
   auth.onAuthStateChanged(u=>{user=u;$('#addBtn').hidden=!u;$('#loginBtn').title=u?`ログイン中（押すとログアウト）`:'編集する（作者だけ）';$('#loginBtn').setAttribute('aria-pressed',!!u);render();if(cur&&!ed)drawView();});
   auth.getRedirectResult().catch(()=>{});}
