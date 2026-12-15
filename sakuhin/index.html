@@ -223,8 +223,8 @@ function drawEdit(){const w=ed.w;
     <label>群（敷詰なら p1→p2 など）<input type="text" id="fGroup" list="grpHints" value="${esc(w.group)}" maxlength="30"><datalist id="grpHints">${GROUP_HINTS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
     <label>制作日<input type="date" id="fDate" value="${esc(w.date)}"></label>
     <label>メモ<textarea id="fMemo" maxlength="2000">${esc(w.memo)}</textarea></label>
-    <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
-      <div class="row" style="margin-top:6px"><label class="btn mini" style="flex-direction:row;color:var(--fg)">画像を選ぶ<input type="file" id="fFiles" accept="image/*" multiple hidden></label><input type="url" id="fVid" placeholder="動画のリンク（YouTube など）" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface)"><button class="btn mini" type="button" id="addVid">足す</button></div></div>
+    <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）。コピーした画像は貼り付けで、ファイルはこの画面へドラッグでも足せます。</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
+      <div class="row" style="margin-top:6px"><label class="btn mini" style="flex-direction:row;color:var(--fg)">画像を選ぶ<input type="file" id="fFiles" accept="image/*" multiple hidden></label><button class="btn mini" type="button" id="pasteBtn" title="コピーした画像を貼り付ける（Ctrl+V / ⌘V でも可）">貼り付け</button><input type="url" id="fVid" placeholder="動画のリンク（YouTube など）" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface)"><button class="btn mini" type="button" id="addVid">足す</button></div></div>
     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="row"><button class="btn primary" type="button" id="saveBtn">保存する</button><button class="btn" type="button" id="cancelBtn">やめる</button></span>${ed.isNew?'':`<button class="btn danger" type="button" id="delBtn">${ed.delArm?'もう一度押すと消えます':'この作品を消す'}</button>`}</div></div>`;
   const sync=()=>{w.title=$('#fTitle').value;w.type=$('#fType').value.trim();w.group=$('#fGroup').value.trim();w.date=$('#fDate').value;w.memo=$('#fMemo').value;document.querySelectorAll('[data-read]').forEach(i=>w.reads[+i.dataset.read]=i.value);};
   $('#side').oninput=sync;$('#side').onchange=sync;
@@ -232,13 +232,21 @@ function drawEdit(){const w=ed.w;
   const pr=$('#popRead');if(pr)pr.onclick=()=>{sync();w.reads.pop();drawEdit();};
   $('#mlist').onclick=e=>{const it=e.target.closest('[data-k]');if(!it)return;const k=+it.dataset.k;sync();
     if(e.target.closest('[data-rm]'))ed.media.splice(k,1);else if(e.target.closest('[data-up]')&&k>0)[ed.media[k-1],ed.media[k]]=[ed.media[k],ed.media[k-1]];drawEdit();};
-  $('#fFiles').onchange=async e=>{sync();const fs=[...e.target.files];toast(`${fs.length} 枚を軽くしています…`);
-    for(const f of fs){try{ed.media.push({k:'img',data:await shrink(f,2000,.9),thumb:await shrink(f,600,.82)});}catch(_){toast('読めない画像がありました');}}drawEdit();};
+  $('#fFiles').onchange=e=>{sync();addImages([...e.target.files]);};
+  $('#pasteBtn').onclick=async()=>{sync();if(!navigator.clipboard||!navigator.clipboard.read){toast('Ctrl+V（Mac・iPad は ⌘V）で貼り付けてください');return;}
+    try{const items=await navigator.clipboard.read(),fs=[];for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);fs.push(new File([b],'paste',{type:t}));}}
+      if(fs.length)addImages(fs);else toast('コピーされた画像が見つかりません');}catch(_){toast('貼り付けを許可するか、Ctrl+V（⌘V）で貼り付けてください');}};
   $('#addVid').onclick=()=>{sync();const u=$('#fVid').value.trim();if(!/^https?:\/\//.test(u)){toast('https:// から始まるリンクを入れてください');return;}ed.media.push({k:'vid',url:u});drawEdit();};
   $('#cancelBtn').onclick=()=>{ed=null;if(cur&&works.has(cur.id))drawView();else closeView();};
   $('#saveBtn').onclick=save;
   const del=$('#delBtn');if(del)del.onclick=async()=>{if(!ed.delArm){ed.delArm=1;drawEdit();setTimeout(()=>{if(ed){ed.delArm=0;drawEdit();}},4000);return;}
     try{await db.ref('gallery/media/'+ed.id).remove();await db.ref('gallery/works/'+ed.id).remove();toast('消しました');ed=null;closeView();}catch(err){toast('消せませんでした：'+(err.code||err.message));}};}
+async function addImages(fs){fs=fs.filter(f=>f&&f.type&&f.type.startsWith('image/'));if(!ed||!fs.length)return;toast(`${fs.length} 枚を軽くしています…`);
+  for(const f of fs){try{ed.media.push({k:'img',data:await shrink(f,2000,.9),thumb:await shrink(f,600,.82)});}catch(_){toast('読めない画像がありました');}}drawEdit();toast(`${fs.length} 枚を足しました`);}
+// 追加・直す画面を開いているあいだは、貼り付けとドラッグで画像を足せる
+document.addEventListener('paste',e=>{if(!ed)return;const fs=[...(e.clipboardData?e.clipboardData.files:[])];if(!fs.length)return;e.preventDefault();document.querySelectorAll('#side input,#side textarea,#side select').forEach(i=>i.dispatchEvent(new Event('input',{bubbles:true})));addImages(fs);});
+document.addEventListener('dragover',e=>{if(ed)e.preventDefault();});
+document.addEventListener('drop',e=>{if(!ed)return;e.preventDefault();addImages([...(e.dataTransfer?e.dataTransfer.files:[])]);});
 async function save(){const w=ed.w;const reads=w.reads.map(r=>r.trim()).filter(Boolean);
   if(!w.title.trim()&&!reads.length){toast('題名か読みを入れてください');return;}
   $('#saveBtn').disabled=true;$('#saveBtn').textContent='保存しています…';
