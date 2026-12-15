@@ -2,12 +2,6 @@
  {
   "id": "shoko-suiri",
   "title": "証拠／推理",
-  "reads": [
-   "証拠",
-   "推理"
-  ],
-  "type": "180°回転共存型",
-  "group": "",
   "date": "2026-11-21",
   "memo": "企画「アンビ駅伝」参加作品",
   "thumb": "media/shoko-suiri_t.jpg",
@@ -16,6 +10,9 @@
     "k": "img",
     "src": "media/shoko-suiri.jpg"
    }
+  ],
+  "tags": [
+   "180°回転共存型"
   ]
  }
 ]
