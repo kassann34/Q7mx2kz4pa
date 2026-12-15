@@ -156,7 +156,7 @@ function thumbOf(w){return w.src==='gh'?(w.thumb||((w.media||[]).find(m=>m.k==='
 /* ===== 一覧 ===== */
 function render(){
   const ws=all();$('#count').textContent=`${ws.length} 作品`;
-  const types=TYPES.filter(t=>ws.some(w=>w.type===t));
+  const types=[...TYPES.filter(t=>ws.some(w=>w.type===t)),...[...new Set(ws.map(w=>w.type).filter(t=>t&&!TYPES.includes(t)))]];
   $('#typeChips').innerHTML=[['','すべて'],...types.map(t=>[t,t])].map(([v,l])=>`<button class="chip" type="button" data-type="${esc(v)}" aria-pressed="${F.type===v}">${esc(l)}</button>`).join('');
   const groups=[...new Set(ws.map(w=>w.group).filter(Boolean))].sort();
   $('#grpSel').innerHTML=`<option value="">群：すべて</option>`+groups.map(g=>`<option ${g===F.group?'selected':''}>${esc(g)}</option>`).join('');$('#grpSel').hidden=!groups.length;
@@ -219,14 +219,14 @@ function drawEdit(){const w=ed.w;
     <label>題名<input type="text" id="fTitle" value="${esc(w.title)}" maxlength="60"></label>
     <div id="fReads" class="form">${w.reads.map((r,k)=>`<label>${w.reads.length===2?(k?'逆さから読むと':'上から読むと'):`読み${k+1}`}<input type="text" data-read="${k}" value="${esc(r)}" maxlength="40"></label>`).join('')}</div>
     <div class="row"><button class="btn mini" type="button" id="addRead">読みを足す</button>${w.reads.length>1?'<button class="btn mini" type="button" id="popRead">最後の読みを消す</button>':''}</div>
-    <label>型<select id="fType"><option value="">（なし）</option>${TYPES.map(t=>`<option ${t===w.type?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>型（候補から選ぶか、自由に書く）<input type="text" id="fType" list="typeHints" value="${esc(w.type)}" maxlength="30"><datalist id="typeHints">${[...new Set([...TYPES,...all().map(x=>x.type).filter(Boolean)])].map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label>
     <label>群（敷詰なら p1→p2 など）<input type="text" id="fGroup" list="grpHints" value="${esc(w.group)}" maxlength="30"><datalist id="grpHints">${GROUP_HINTS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
     <label>制作日<input type="date" id="fDate" value="${esc(w.date)}"></label>
     <label>メモ<textarea id="fMemo" maxlength="2000">${esc(w.memo)}</textarea></label>
     <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
       <div class="row" style="margin-top:6px"><label class="btn mini" style="flex-direction:row;color:var(--fg)">画像を選ぶ<input type="file" id="fFiles" accept="image/*" multiple hidden></label><input type="url" id="fVid" placeholder="動画のリンク（YouTube など）" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface)"><button class="btn mini" type="button" id="addVid">足す</button></div></div>
     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="row"><button class="btn primary" type="button" id="saveBtn">保存する</button><button class="btn" type="button" id="cancelBtn">やめる</button></span>${ed.isNew?'':`<button class="btn danger" type="button" id="delBtn">${ed.delArm?'もう一度押すと消えます':'この作品を消す'}</button>`}</div></div>`;
-  const sync=()=>{w.title=$('#fTitle').value;w.type=$('#fType').value;w.group=$('#fGroup').value.trim();w.date=$('#fDate').value;w.memo=$('#fMemo').value;document.querySelectorAll('[data-read]').forEach(i=>w.reads[+i.dataset.read]=i.value);};
+  const sync=()=>{w.title=$('#fTitle').value;w.type=$('#fType').value.trim();w.group=$('#fGroup').value.trim();w.date=$('#fDate').value;w.memo=$('#fMemo').value;document.querySelectorAll('[data-read]').forEach(i=>w.reads[+i.dataset.read]=i.value);};
   $('#side').oninput=sync;$('#side').onchange=sync;
   $('#addRead').onclick=()=>{sync();w.reads.push('');drawEdit();};
   const pr=$('#popRead');if(pr)pr.onclick=()=>{sync();w.reads.pop();drawEdit();};
