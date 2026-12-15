@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16171D">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>アンビグラム作品集</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: 作品が主役の展示室。上に名前と絞り込み、下に同じ大きさの額が並ぶ。開くと作品を大きく見て、回して読める。 */
+:root{
+  --bg:#EEEDE8; --surface:#FFFFFF; --fg:#16171D; --muted:#646672; --line:#D9D8D1; --accent:#2B3A8C; --frame:#F7F6F1; --warn:#C23B2A;
+  --f-display:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root{--bg:#121318;--surface:#1B1C23;--fg:#ECECF1;--muted:#9C9EAD;--line:#2C2E38;--accent:#9AA6F5;--frame:#F4F3EE;--warn:#F07A68;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 12px;min-height:38px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px;justify-content:center;text-decoration:none;color:inherit}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.danger{color:var(--warn)}
+.btn svg{width:18px;height:18px;flex:none}
+.ib{width:40px;padding:0}
+.wrap{max-width:1200px;margin:0 auto;padding-block:28px 48px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(28px,5vw,44px);letter-spacing:.06em;line-height:1.1}
+.count{font-family:var(--f-mono);font-size:13px;color:var(--muted);padding-bottom:6px}
+.hdr-r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;min-height:34px;cursor:pointer;font-size:13.5px}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.filters input,.filters select{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px;min-height:38px}
+.filters input{flex:1;min-width:160px;max-width:280px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;min-width:0}
+.card:hover{border-color:var(--accent)}
+.card .ph{aspect-ratio:1;background:var(--frame);display:grid;place-items:center;overflow:hidden}
+.card .ph img{width:100%;height:100%;object-fit:contain;transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+.card:hover .ph img{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.card:hover .ph img{transform:none}}
+.card .meta{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.card .t{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .r{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.tag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);font-family:var(--f-body)}
+.tag.g{font-family:var(--f-mono)}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+/* 詳しく見る */
+.ov{position:fixed;inset:0;z-index:20;background:rgba(10,11,15,.82);display:flex;padding:calc(12px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.view{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;max-width:1400px;margin:0 auto;width:100%}
+.stage{position:relative;background:var(--frame);border-radius:16px;overflow:hidden;display:grid;place-items:center;min-height:0}
+.stage img,.stage video{max-width:100%;max-height:100%;object-fit:contain;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
+.stage iframe{width:100%;height:100%;border:0}
+.stage .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(22,23,29,.55);color:#fff;border:0;width:42px;height:42px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.stage .nav.l{left:10px}.stage .nav.r{right:10px}
+.stage .dots{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.stage .dots i{width:8px;height:8px;border-radius:50%;background:rgba(22,23,29,.25)}
+.stage .dots i.on{background:rgba(22,23,29,.8)}
+.side{background:var(--surface);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
+.side h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:26px;letter-spacing:.05em;line-height:1.25}
+.reads{display:flex;flex-direction:column;gap:4px;font-size:14.5px}
+.reads span b{font-weight:700}
+.memo{white-space:pre-wrap;font-size:14px;line-height:1.75}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.close{position:fixed;top:calc(20px + env(safe-area-inset-top,0px));left:calc(20px + env(safe-area-inset-left,0px));z-index:22;background:var(--surface)}
+@media (max-width:820px){.view{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,58vh) auto;overflow:auto}.side{overflow:visible}}
+/* 編集 */
+.form{display:flex;flex-direction:column;gap:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.form input,.form select,.form textarea{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 10px;color:var(--fg);font-size:14.5px}
+.form textarea{min-height:90px;resize:vertical}
+.mlist{display:flex;flex-direction:column;gap:6px}
+.mitem{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px}
+.mitem img{width:52px;height:52px;object-fit:contain;background:var(--frame);border-radius:6px}
+.mitem .n{flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{min-height:30px;padding:2px 9px;font-size:12.5px;border-radius:8px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>アンビグラム作品集</h1>
+    <span class="count" id="count"></span>
+    <div class="hdr-r">
+      <button class="btn primary" id="addBtn" type="button" hidden>＋作品を追加</button>
+      <button class="btn ib" id="loginBtn" type="button" title="編集する（作者だけ）" aria-label="編集する"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16l-4 1 1-4z"/></svg></button>
+    </div>
+  </header>
+  <div class="filters">
+    <div class="chips" id="typeChips"></div>
+    <select id="grpSel" aria-label="群で絞り込む"></select>
+    <input type="search" id="q" placeholder="題名・読み・メモで探す" aria-label="探す">
+    <select id="sortSel" aria-label="並び順"><option value="new">新しい順</option><option value="old">古い順</option></select>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden></div>
+</div>
+
+<!-- 作品を見る・直す -->
+<div class="ov" id="ov" hidden>
+  <div class="view">
+    <div class="stage" id="stage"></div>
+    <div class="side" id="side"></div>
+  </div>
+</div>
+<button class="btn ib close" id="closeBtn" type="button" aria-label="閉じる" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+<div class="toast" id="toast"></div>
+
+<script>
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyBOhxMfmeriXLIWBGCj3jqLry6K_r2xBZc",
+  authDomain:"ambi-cha.firebaseapp.com",
+  databaseURL:"https://ambi-cha-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"ambi-cha",
+  storageBucket:"ambi-cha.firebasestorage.app",
+  messagingSenderId:"216914240402",
+  appId:"1:216914240402:web:0482c807b16d755668d74b"
+};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400);};
+const TYPES=['回転型','鏡像型','図地反転型','図地渾然型','重畳型','敷詰型','その他'];
+const GROUP_HINTS=['C2','C4','D2','D4','p111','p1g1','pm11','p1m1','p112','pmg2','pmm2','p1','p2','pm','pg','cm','pmm','pmg','pgg','cmm','p4','p4m','p4g','p3','p3m1','p31m','p6','p6m','p1→p2','p1→pm','p1→pg','p1→p4'];
+
+/* ===== データ =====
+   Firebase  gallery/works/<id>  {title, reads:[…], type, group, date, memo, thumb, media:[{k:'img',m:<id>}|{k:'vid',url}], created, updated}
+             gallery/media/<id>/<m>  画像（大きい方、data URL）
+   GitHub    sakuhin/works.json  [{id, title, reads, type, group, date, memo, thumb:'media/…', media:[{k:'img',src}|{k:'vid',src}]}] */
+const works=new Map();let db=null,auth=null,user=null;
+const F={type:'',group:'',q:'',sort:'new'};
+function all(){return[...works.values()];}
+function shown(){const q=F.q.trim().toLowerCase();
+  return all().filter(w=>(!F.type||w.type===F.type)&&(!F.group||w.group===F.group)&&(!q||[w.title,...(w.reads||[]),w.memo,w.group].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>(F.sort==='new'?-1:1)*(String(a.date||'').localeCompare(String(b.date||''))||((a.created||0)-(b.created||0))));}
+function thumbOf(w){return w.src==='gh'?(w.thumb||((w.media||[]).find(m=>m.k==='img')||{}).src||''):w.thumb||'';}
+
+/* ===== 一覧 ===== */
+function render(){
+  const ws=all();$('#count').textContent=`${ws.length} 作品`;
+  const types=TYPES.filter(t=>ws.some(w=>w.type===t));
+  $('#typeChips').innerHTML=[['','すべて'],...types.map(t=>[t,t])].map(([v,l])=>`<button class="chip" type="button" data-type="${esc(v)}" aria-pressed="${F.type===v}">${esc(l)}</button>`).join('');
+  const groups=[...new Set(ws.map(w=>w.group).filter(Boolean))].sort();
+  $('#grpSel').innerHTML=`<option value="">群：すべて</option>`+groups.map(g=>`<option ${g===F.group?'selected':''}>${esc(g)}</option>`).join('');$('#grpSel').hidden=!groups.length;
+  const list=shown();
+  $('#grid').innerHTML=list.map(w=>`<button class="card" type="button" data-id="${esc(w.id)}"><div class="ph">${thumbOf(w)?`<img src="${esc(thumbOf(w))}" alt="${esc(w.title)}" loading="lazy">`:''}</div>
+    <div class="meta"><span class="t">${esc(w.title||'（無題）')}</span>${(w.reads||[]).length?`<span class="r">${esc(w.reads.join(' ／ '))}</span>`:''}
+    <span class="tags">${w.type?`<span class="tag">${esc(w.type)}</span>`:''}${w.group?`<span class="tag g">${esc(w.group)}</span>`:''}${w.date?`<span class="tag g">${esc(w.date)}</span>`:''}</span></div></button>`).join('');
+  const e=$('#empty');e.hidden=!!list.length;
+  e.textContent=ws.length?'条件に合う作品がありません。':(user?'まだ作品がありません。右上の「＋作品を追加」から足せます。':'まだ作品がありません。');}
+$('#typeChips').onclick=e=>{const b=e.target.closest('[data-type]');if(!b)return;F.type=b.dataset.type;render();};
+$('#grpSel').onchange=e=>{F.group=e.target.value;render();};
+$('#q').oninput=e=>{F.q=e.target.value;render();};
+$('#sortSel').onchange=e=>{F.sort=e.target.value;render();};
+$('#grid').onclick=e=>{const c=e.target.closest('[data-id]');if(c)openView(c.dataset.id);};
+
+/* ===== 見る ===== */
+let cur=null,mi=0,rot=0,flip=false,fullCache={};
+function openView(id){cur=works.get(id);if(!cur)return;mi=0;rot=0;flip=false;$('#ov').hidden=false;$('#closeBtn').hidden=false;document.body.style.overflow='hidden';drawView();history.replaceState(null,'','#'+encodeURIComponent(id));}
+function closeView(){$('#ov').hidden=true;$('#closeBtn').hidden=true;document.body.style.overflow='';cur=null;history.replaceState(null,'',location.pathname);}
+async function mediaSrc(w,m){if(w.src==='gh')return m.src;if(m.k!=='img')return m.url;const key=w.id+'/'+m.m;if(fullCache[key])return fullCache[key];
+  try{const v=(await db.ref('gallery/media/'+key).once('value')).val();fullCache[key]=v;return v;}catch(_){return w.thumb;}}
+function ytEmbed(url){const m=/(?:youtu\.be\/|v=|shorts\/)([\w-]{6,})/.exec(url||'');return m?`https://www.youtube.com/embed/${m[1]}`:null;}
+async function drawView(){const w=cur;if(!w)return;const ms=w.media||[],m=ms[mi];const st=$('#stage');
+  let inner='';
+  if(!m)inner=w.thumb?`<img src="${esc(w.thumb)}" alt="">`:'';
+  else if(m.k==='img'){inner=`<img id="vimg" src="${esc(w.src==='gh'?m.src:(fullCache[w.id+'/'+m.m]||w.thumb||''))}" alt="${esc(w.title)}" style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})">`;}
+  else{const src=w.src==='gh'?m.src:m.url,yt=ytEmbed(src);inner=yt?`<iframe src="${esc(yt)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`:(/\.(mp4|webm|mov)(\?|$)/i.test(src)?`<video src="${esc(src)}" controls playsinline loop style="transform:rotate(${rot}deg) scaleX(${flip?-1:1})"></video>`:`<a class="btn" href="${esc(src)}" target="_blank" rel="noopener">動画を開く</a>`);}
+  st.innerHTML=inner+(ms.length>1?`<button class="nav l" type="button" data-nav="-1" aria-label="前の画像">‹</button><button class="nav r" type="button" data-nav="1" aria-label="次の画像">›</button><div class="dots">${ms.map((_,i)=>`<i class="${i===mi?'on':''}"></i>`).join('')}</div>`:'');
+  if(m&&m.k==='img'&&w.src!=='gh'&&!fullCache[w.id+'/'+m.m]){const want=mi;mediaSrc(w,m).then(src=>{if(cur===w&&mi===want&&$('#vimg'))$('#vimg').src=src;});}
+  const list=shown(),i=list.findIndex(x=>x.id===w.id);
+  $('#side').innerHTML=`<h2>${esc(w.title||'（無題）')}</h2>
+    ${(w.reads||[]).length?`<div class="reads">${w.reads.map((r,k)=>`<span>${w.reads.length===2?(k?'逆さから：':'上から：'):`読み${k+1}：`}<b>${esc(r)}</b></span>`).join('')}</div>`:''}
+    <div class="row"><button class="btn" type="button" id="rotBtn">180°回して見る</button><button class="btn" type="button" id="flipBtn">裏返して見る</button></div>
+    <dl class="kv">${w.type?`<dt>型</dt><dd>${esc(w.type)}</dd>`:''}${w.group?`<dt>群</dt><dd style="font-family:var(--f-mono)">${esc(w.group)}</dd>`:''}${w.date?`<dt>制作日</dt><dd>${esc(w.date)}</dd>`:''}</dl>
+    ${w.memo?`<div class="memo">${esc(w.memo)}</div>`:''}
+    <div class="row" style="margin-top:auto;justify-content:space-between"><span class="row"><button class="btn mini" type="button" data-go="-1" ${i<=0?'disabled':''}>← 前の作品</button><button class="btn mini" type="button" data-go="1" ${i<0||i>=list.length-1?'disabled':''}>次の作品 →</button></span>
+    ${user&&w.src==='fb'?`<button class="btn mini" type="button" id="editBtn">直す</button>`:''}</div>
+    ${w.src==='gh'?'<p class="note">この作品は GitHub に置いてあります（直すときは Claude に頼んでください）。</p>':''}`;
+  $('#rotBtn').onclick=()=>{rot+=180;applyTf();};
+  $('#flipBtn').onclick=()=>{flip=!flip;applyTf();};
+  const eb=$('#editBtn');if(eb)eb.onclick=()=>openEdit(w);}
+function applyTf(){const el=$('#stage img,#stage video');if(el)el.style.transform=`rotate(${rot}deg) scaleX(${flip?-1:1})`;}
+$('#stage').onclick=e=>{const b=e.target.closest('[data-nav]');if(!b||!cur)return;const n=(cur.media||[]).length;mi=(mi+(+b.dataset.nav)+n)%n;drawView();};
+$('#side').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||!cur)return;const list=shown(),i=list.findIndex(x=>x.id===cur.id),n=list[i+(+b.dataset.go)];if(n)openView(n.id);});
+$('#closeBtn').onclick=closeView;$('#ov').onclick=e=>{if(e.target.id==='ov')closeView();};
+addEventListener('keydown',e=>{if($('#ov').hidden||e.target.closest('input,textarea,select'))return;if(e.key==='Escape')closeView();else if(e.key==='ArrowRight')$('[data-go="1"]')?.click();else if(e.key==='ArrowLeft')$('[data-go="-1"]')?.click();else if(e.key==='r')$('#rotBtn')?.click();});
+
+/* ===== 直す・足す（作者だけ） ===== */
+let ed=null; // {id, w, media:[{k:'img',m?,data?,thumb?}|{k:'vid',url}], isNew}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function shrink(file,max,q){const bmp=await createImageBitmap(file),s=Math.min(1,max/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*s),h=Math.round(bmp.height*s);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);
+  let d=c.toDataURL('image/webp',q);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',q);return d;}
+function openEdit(w){const isNew=!w;w=w||{id:newId(),src:'fb',title:'',reads:['',''],type:'',group:'',date:new Date().toISOString().slice(0,10),memo:'',media:[]};
+  ed={id:w.id,isNew,w:{...w,reads:[...(w.reads&&w.reads.length?w.reads:['',''])]},media:(w.media||[]).map(m=>({...m})),thumb:w.thumb||''};
+  cur=w;$('#ov').hidden=false;$('#closeBtn').hidden=false;document.body.style.overflow='hidden';drawEdit();}
+function drawEdit(){const w=ed.w;
+  $('#stage').innerHTML=ed.media.length||ed.thumb?`<img src="${esc((ed.media.find(m=>m.k==='img')||{}).thumb||ed.thumb)}" alt="">`:'<p class="note">画像を足すと、ここに出ます</p>';
+  $('#side').innerHTML=`<h2>${ed.isNew?'作品を追加':'作品を直す'}</h2><div class="form">
+    <label>題名<input type="text" id="fTitle" value="${esc(w.title)}" maxlength="60"></label>
+    <div id="fReads" class="form">${w.reads.map((r,k)=>`<label>${w.reads.length===2?(k?'逆さから読むと':'上から読むと'):`読み${k+1}`}<input type="text" data-read="${k}" value="${esc(r)}" maxlength="40"></label>`).join('')}</div>
+    <div class="row"><button class="btn mini" type="button" id="addRead">読みを足す</button>${w.reads.length>1?'<button class="btn mini" type="button" id="popRead">最後の読みを消す</button>':''}</div>
+    <label>型<select id="fType"><option value="">（なし）</option>${TYPES.map(t=>`<option ${t===w.type?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>群（敷詰なら p1→p2 など）<input type="text" id="fGroup" list="grpHints" value="${esc(w.group)}" maxlength="30"><datalist id="grpHints">${GROUP_HINTS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
+    <label>制作日<input type="date" id="fDate" value="${esc(w.date)}"></label>
+    <label>メモ<textarea id="fMemo" maxlength="2000">${esc(w.memo)}</textarea></label>
+    <div><div class="note" style="margin-bottom:6px">画像と動画（先頭の画像が一覧の表紙になります）</div><div class="mlist" id="mlist">${ed.media.map((m,k)=>`<div class="mitem" data-k="${k}">${m.k==='img'?`<img src="${esc(m.thumb||ed.thumb||'')}" alt="">`:'<span class="tag">動画</span>'}<span class="n">${m.k==='img'?'画像':esc(m.url)}</span><button class="btn mini" type="button" data-up ${k?'':'disabled'}>↑</button><button class="btn mini danger" type="button" data-rm>消す</button></div>`).join('')}</div>
+      <div class="row" style="margin-top:6px"><label class="btn mini" style="flex-direction:row;color:var(--fg)">画像を選ぶ<input type="file" id="fFiles" accept="image/*" multiple hidden></label><input type="url" id="fVid" placeholder="動画のリンク（YouTube など）" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface)"><button class="btn mini" type="button" id="addVid">足す</button></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="row"><button class="btn primary" type="button" id="saveBtn">保存する</button><button class="btn" type="button" id="cancelBtn">やめる</button></span>${ed.isNew?'':`<button class="btn danger" type="button" id="delBtn">${ed.delArm?'もう一度押すと消えます':'この作品を消す'}</button>`}</div></div>`;
+  const sync=()=>{w.title=$('#fTitle').value;w.type=$('#fType').value;w.group=$('#fGroup').value.trim();w.date=$('#fDate').value;w.memo=$('#fMemo').value;document.querySelectorAll('[data-read]').forEach(i=>w.reads[+i.dataset.read]=i.value);};
+  $('#side').oninput=sync;$('#side').onchange=sync;
+  $('#addRead').onclick=()=>{sync();w.reads.push('');drawEdit();};
+  const pr=$('#popRead');if(pr)pr.onclick=()=>{sync();w.reads.pop();drawEdit();};
+  $('#mlist').onclick=e=>{const it=e.target.closest('[data-k]');if(!it)return;const k=+it.dataset.k;sync();
+    if(e.target.closest('[data-rm]'))ed.media.splice(k,1);else if(e.target.closest('[data-up]')&&k>0)[ed.media[k-1],ed.media[k]]=[ed.media[k],ed.media[k-1]];drawEdit();};
+  $('#fFiles').onchange=async e=>{sync();const fs=[...e.target.files];toast(`${fs.length} 枚を軽くしています…`);
+    for(const f of fs){try{ed.media.push({k:'img',data:await shrink(f,2000,.9),thumb:await shrink(f,600,.82)});}catch(_){toast('読めない画像がありました');}}drawEdit();};
+  $('#addVid').onclick=()=>{sync();const u=$('#fVid').value.trim();if(!/^https?:\/\//.test(u)){toast('https:// から始まるリンクを入れてください');return;}ed.media.push({k:'vid',url:u});drawEdit();};
+  $('#cancelBtn').onclick=()=>{ed=null;if(cur&&works.has(cur.id))drawView();else closeView();};
+  $('#saveBtn').onclick=save;
+  const del=$('#delBtn');if(del)del.onclick=async()=>{if(!ed.delArm){ed.delArm=1;drawEdit();setTimeout(()=>{if(ed){ed.delArm=0;drawEdit();}},4000);return;}
+    try{await db.ref('gallery/media/'+ed.id).remove();await db.ref('gallery/works/'+ed.id).remove();toast('消しました');ed=null;closeView();}catch(err){toast('消せませんでした：'+(err.code||err.message));}};}
+async function save(){const w=ed.w;const reads=w.reads.map(r=>r.trim()).filter(Boolean);
+  if(!w.title.trim()&&!reads.length){toast('題名か読みを入れてください');return;}
+  $('#saveBtn').disabled=true;$('#saveBtn').textContent='保存しています…';
+  try{const media=[],keep=new Set();let thumb='';
+    for(const m of ed.media){if(m.k==='vid'){media.push({k:'vid',url:m.url});continue;}
+      const mid=m.m||newId();if(m.data)await db.ref(`gallery/media/${ed.id}/${mid}`).set(m.data);keep.add(mid);media.push({k:'img',m:mid,...(m.thumb?{t:m.thumb}:{})});if(!thumb)thumb=m.thumb||'';}
+    // 小さい画像は表紙だけ作品に持たせる
+    const firstImg=ed.media.find(m=>m.k==='img');if(firstImg&&!firstImg.thumb&&ed.thumb)thumb=ed.thumb;
+    const v={title:w.title.trim(),reads,type:w.type||'',group:w.group||'',date:w.date||'',memo:w.memo||'',thumb,media:media.map(m=>m.k==='img'?{k:'img',m:m.m,t:m.t||null}:m),created:w.created||Date.now(),updated:Date.now()};
+    await db.ref('gallery/works/'+ed.id).set(v);
+    // もう使っていない大きい画像を片づける
+    const old=(await db.ref('gallery/media/'+ed.id).once('value')).val()||{};for(const k in old)if(!keep.has(k))await db.ref(`gallery/media/${ed.id}/${k}`).remove();
+    toast('保存しました');const id=ed.id;ed=null;setTimeout(()=>openView(id),200);}
+  catch(err){toast(err&&err.code==='PERMISSION_DENIED'?'このアカウントでは保存できません（作者のアカウントでログインしてください）':'保存できませんでした：'+(err.code||err.message));$('#saveBtn').disabled=false;$('#saveBtn').textContent='保存する';}}
+$('#addBtn').onclick=()=>openEdit(null);
+
+/* ===== 読み込み ===== */
+function fbWork(id,v){const media=(v.media||[]).map(m=>m.k==='img'?{k:'img',m:m.m,thumb:m.t||null}:m);return{...v,id,src:'fb',media};}
+async function loadGh(){try{const r=await fetch('works.json?'+Date.now(),{cache:'no-store'});const list=await r.json();for(const w of list)works.set('gh-'+w.id,{...w,id:'gh-'+w.id,src:'gh'});render();}catch(_){}}
+const load=src=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ng;document.head.appendChild(s);});
+async function boot(){loadGh();
+  try{await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');}
+  catch(_){toast('読み込めませんでした。ネットにつながっているか確かめてください');render();return;}
+  firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database();auth=firebase.auth();
+  const W=db.ref('gallery/works');
+  W.on('child_added',s=>{works.set(s.key,fbWork(s.key,s.val()));render();openFromHash();});
+  W.on('child_changed',s=>{works.set(s.key,fbWork(s.key,s.val()));render();if(cur&&cur.id===s.key&&!ed){cur=works.get(s.key);drawView();}});
+  W.on('child_removed',s=>{works.delete(s.key);render();});
+  W.once('value',()=>{render();openFromHash();});
+  auth.onAuthStateChanged(u=>{user=u;$('#addBtn').hidden=!u;$('#loginBtn').title=u?`ログイン中（押すとログアウト）`:'編集する（作者だけ）';$('#loginBtn').setAttribute('aria-pressed',!!u);render();if(cur&&!ed)drawView();});
+  auth.getRedirectResult().catch(()=>{});}
+let hashDone=false;function openFromHash(){if(hashDone)return;const id=decodeURIComponent(location.hash.slice(1));if(id&&works.has(id)){hashDone=true;openView(id);}}
+$('#loginBtn').onclick=async()=>{if(!auth){toast('まだ準備中です');return;}if(user){await auth.signOut();toast('ログアウトしました');return;}
+  const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p);toast('ログインしました');}catch(e){if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'))auth.signInWithRedirect(p);else toast('ログインできませんでした：'+(e.code||e.message));}};
+render();boot();
+</script>
+</body>
+</html>

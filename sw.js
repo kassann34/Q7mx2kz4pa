@@ -1,6 +1,6 @@
 // アンビグラム工房 オフライン用 Service Worker
 // ファイルを差し替えたら VERSION を上げると、古い保存分が入れ替わります。
-const VERSION = 'ambigram-v26';
+const VERSION = 'ambigram-v27';
 const CORE = [
   './', './index.html', './zuchi.html', './chojo.html', './motion.html', './shiki.html', './nyumon.html',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'
@@ -38,7 +38,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
 
   // ンビチャ（みんなで描く部屋）はネット接続が前提なので、保存分を使わず毎回最新を取る
-  if (url.pathname.includes('/nbicha/')) return;
+  if (url.pathname.includes('/nbicha/') || url.pathname.includes('/sakuhin/')) return;
 
   // 自分のファイル: 保存分をすぐ返し、裏で最新版に更新（次回起動で反映）
   e.respondWith(caches.open(VERSION).then(async c => {
